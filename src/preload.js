@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('easDesktop', {
     return () => ipcRenderer.removeListener('task:event', wrapped);
   },
   inspectClient: (directory) => ipcRenderer.invoke('client:inspect', directory),
+  openClientSettings: (clientId) => ipcRenderer.invoke('client:open-settings', clientId),
   pickLauncher: () => ipcRenderer.invoke('launcher:pick'),
   pickClientDirectory: () => ipcRenderer.invoke('client-directory:pick')
 });

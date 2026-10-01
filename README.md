@@ -1,6 +1,6 @@
 # Enterprise Login Hub
 
-当前源码版本为 **0.28.0**。这一版完成三项收口：一是把失败过程产品化，renderer 收拢桌面 API 边界、运行事件带阶段/重试上下文，诊断页可显示最近一次登录时间线并导出脱敏 ZIP；二是把 Linux 自动登录的可观测性推进到控件级，用只读 AT-SPI 探针检查登录控件是否真实暴露，同时继续由已验证的 Java Swing Agent 提交登录；三是把桌面应用品牌收口为 **Enterprise Login Hub / 企业登录中心**，发布包、窗口标题与桌面图标不再使用旧 EAS 品牌视觉，并为旧用户数据增加自动迁移。
+当前源码版本为 **0.28.1**。在 0.28.0 的诊断、自动化可靠性与中性品牌收口基础上，这一版把 EAS 客户端连接配置直接放到登录页：点击“客户端配置”即可打开当前客户端的 `bin/set-url.sh`，并兼容桌面 `EASCloudSetting.desktop` 作为回退入口。
 
 ## 目录结构
 
@@ -20,10 +20,10 @@
 
 Ubuntu 版本已在本机完成构建：
 
-- Ubuntu 免安装：`dist/Enterprise-Login-Hub-0.28.0-x86_64.AppImage`
-- Ubuntu/Debian 安装包：`dist/Enterprise-Login-Hub-0.28.0-amd64.deb`
+- Ubuntu 免安装：`dist/Enterprise-Login-Hub-0.28.1-x86_64.AppImage`
+- Ubuntu/Debian 安装包：`dist/Enterprise-Login-Hub-0.28.1-amd64.deb`
 
-Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.28.0 的多客户端、运行事件与诊断模型在 Windows/Linux 共用；Windows 仍使用 DPAPI、`client.bat`、PowerShell/CIM 和 Java Swing Agent，Linux 使用 Secret Service、`client.sh`、`/proc`、X11/AT-SPI。macOS 保留 POSIX/Keychain 适配入口，在完成 EAS 实机验收前仍视为实验支持。
+Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.28.1 延续 0.28.0 的多客户端、运行事件与诊断模型；Windows 仍使用 DPAPI、`client.bat`、PowerShell/CIM 和 Java Swing Agent，Linux 使用 Secret Service、`client.sh`、`/proc`、X11/AT-SPI。macOS 保留 POSIX/Keychain 适配入口，在完成 EAS 实机验收前仍视为实验支持。
 
 AppImage 可直接双击运行。如当前系统未启用 FUSE，建议安装 `.deb` 包。
 
@@ -62,6 +62,8 @@ npm run build:web
 - EAS 版本仅在有可靠证据时展示；无法确认时使用兼容模式，不阻断运行。
 - 从 0.26.x 单客户端结构自动迁移，并保留 `config.yaml.pre-multi-client.bak`。
 - 账号启用、停用与添加。
+- 登录页提供“客户端配置”入口：Linux 优先打开当前客户端 `bin/set-url.sh`；若客户端目录未带该脚本，则兼容 `~/Desktop/EASCloudSetting.desktop`。
+- 当前机器的 `/home/sducks/Desktop/EASCloudSetting.desktop` 已验证可解析到 `/home/sducks/kingdee/eas/client/bin/set-url.sh`；启动时使用参数数组且 `shell:false`。
 - Linux X11/Wayland 与 Windows 会话、窗口工具、AT-SPI、Secret Service/DPAPI 和启动器的真实探测。
 - Linux `.desktop` 与 Windows `client.bat` 启动路径解析及自动化能力矩阵。
 - 启动器、超时和失败策略的 YAML 持久化。

@@ -37,7 +37,7 @@ for (const forbidden of ['powershell.exe', 'taskkill.exe', 'secret-tool', '/proc
 }
 
 const html = read('src/renderer/index.html');
-for (const required of ['3 步完成设置', '当前客户端', '管理客户端', 'EAS 客户端', '数据中心', '登录账号', '运行诊断']) assert.ok(html.includes(required), `首次使用路径缺少：${required}`);
+for (const required of ['3 步完成设置', '当前客户端', '管理客户端', '客户端配置', 'EAS 客户端', '数据中心', '登录账号', '运行诊断']) assert.ok(html.includes(required), `首次使用路径缺少：${required}`);
 for (const forbidden of ['Keyring 凭据', 'RPA CONTROL CENTER', '自动化能力矩阵']) assert.equal(html.includes(forbidden), false, `主界面不应暴露实现术语：${forbidden}`);
 assert.ok(html.includes('<title>企业登录中心</title>'), '窗口可见标题必须使用中性应用品牌');
 assert.ok(html.includes('<strong>企业登录中心</strong>'), '页头品牌必须使用中性应用品牌');
@@ -53,6 +53,9 @@ assert.ok(renderer.includes("desktop.startFoundationRun({ clientId: selectedClie
 assert.ok(renderer.includes('linkedAccounts'), '删除客户端必须检查账号引用');
 assert.equal(renderer.includes('window.easDesktop'), false, 'renderer 业务代码不得绕过 desktop-api 服务边界直接访问 preload bridge');
 assert.ok(read('src/renderer/desktop-api.js').includes('exportDiagnosticBundle'), '桌面 API 服务必须暴露诊断包导出能力');
+assert.ok(read('src/renderer/desktop-api.js').includes('openClientSettings'), '登录页客户端配置必须通过桌面 API 服务边界调用');
+assert.ok(read('src/core/client-settings.js').includes("'set-url.sh'"), '客户端配置入口必须解析 EAS set-url.sh');
+assert.ok(read('src/core/client-settings.js').includes('shell: false'), '客户端配置不得通过 shell 命令字符串启动');
 assert.ok(read('src/renderer/run-state.js').includes('class RunTimeline'), '运行阶段必须由独立状态模型维护');
 assert.ok(html.includes('export-diagnostics'), '诊断页必须提供诊断包导出入口');
 assert.ok(html.includes('run-timeline'), '诊断页必须展示运行阶段时间线');

@@ -11,6 +11,7 @@ const { FoundationRunner } = require('./core/runner');
 const { RunCoordinator } = require('./core/run-coordinator');
 const { discoverDataCenters } = require('./core/datacenter-discovery');
 const { inspectClientDirectory } = require('./core/client-inspector');
+const { launchClientSettings } = require('./core/client-settings');
 const { buildDiagnosticSnapshot, writeDiagnosticBundle } = require('./core/diagnostics');
 const { migrateLegacyUserData } = require('./core/user-data-migration');
 const { currentPlatform } = require('./platform');
@@ -276,6 +277,17 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('client:inspect', (_event, directory) => inspectClientDirectory(directory, currentPlatform));
+  ipcMain.handle('client:open-settings', (_event, clientId) => {
+    const client = configStore.load().clients.find(item => item.id === clientId);
+    try {
+      const result = launchClientSettings(client, { platform: currentPlatform });
+      logger.write('INFO', 'CLIENT_SETTINGS_OPENED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'COMPLETE', client_id: clientId, source: result.source });
+      return result;
+    } catch (error) {
+      logger.write('ERROR', 'CLIENT_SETTINGS_OPEN_FAILED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'FAILED', client_id: clientId, error_code: error.code || 'SETTINGS_OPEN_FAILED' });
+      return { launched: false, code: error.code || 'SETTINGS_OPEN_FAILED', message: error.message };
+    }
+  });
 
   ipcMain.handle('launcher:pick', async () => {
     const result = await dialog.showOpenDialog({

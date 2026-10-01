@@ -38,6 +38,7 @@
       return dataCenters.length ? { ok: true, dataCenters, windowBackend: 'manual-web' } : { ok: false, code: 'WEB_MANUAL_CANCELLED', message: '未添加数据中心' };
     },
     inspectClient: async directory => ({ valid: Boolean(String(directory || '').trim()), clientDirectory: String(directory || '').trim(), detectedVersion: null, versionSource: null, compatibility: 'EAS 兼容模式', message: '网页版仅用于界面预览，无法验证本机目录' }),
+    openClientSettings: async () => ({ launched: false, code: 'DESKTOP_REQUIRED', message: '网页版不能打开本机客户端配置工具' }),
     onTaskEvent: () => () => {},
     pickLauncher: async () => null,
     pickClientDirectory: async () => null

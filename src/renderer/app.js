@@ -148,6 +148,7 @@ function updateReadiness() {
   $('#refresh-datacenters').disabled = running || !clientReady;
   $('#add-account').disabled = running || !centersReady;
   $('#choose-client-directory').disabled = running;
+  $('#open-client-settings').disabled = running || !selectedClient();
   const status = $('#app-status');
   status.classList.toggle('ready', allReady && !running);
   status.classList.toggle('running', running);
@@ -601,6 +602,31 @@ async function exportDiagnostics() {
   }
 }
 
+async function openClientSettings() {
+  const client = selectedClient();
+  if (!client) return toast('请先选择 EAS 客户端');
+  const button = $('#open-client-settings');
+  const previousText = button.textContent;
+  button.disabled = true;
+  button.textContent = '正在打开…';
+  try {
+    const result = await desktop.openClientSettings(client.id);
+    if (!result?.launched) {
+      toast(result?.message || '客户端配置工具打开失败');
+      addLog('WARN', `客户端配置工具打开失败：${result?.code || 'UNKNOWN'}`);
+      return;
+    }
+    addLog('INFO', `已打开客户端配置：${client.remark || client.id}`);
+    toast('客户端配置已打开');
+  } catch (error) {
+    addLog('WARN', `客户端配置工具打开失败：${error.message}`);
+    toast('客户端配置工具打开失败');
+  } finally {
+    button.textContent = previousText;
+    button.disabled = running || !selectedClient();
+  }
+}
+
 function goTo(page) {
   $$('.page').forEach(node => node.classList.toggle('active', node.id === `${page}-page`));
   $$('.nav-item').forEach(node => node.classList.toggle('active', node.dataset.page === page));
@@ -610,6 +636,7 @@ function goTo(page) {
 }
 
 $('#run-button').onclick = runBatch;
+$('#open-client-settings').onclick = openClientSettings;
 $('#refresh-datacenters').onclick = refreshDataCenters;
 $('#manual-datacenter').onclick = openDatacenterModal;
 $('#choose-client-directory').onclick = openClientManager;

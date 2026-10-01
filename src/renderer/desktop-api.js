@@ -16,6 +16,7 @@
     discoverDataCenters: (...args) => bridge.discoverDataCenters(...args),
     onTaskEvent: (...args) => bridge.onTaskEvent(...args),
     inspectClient: (...args) => bridge.inspectClient(...args),
+    openClientSettings: (...args) => bridge.openClientSettings(...args),
     pickLauncher: (...args) => bridge.pickLauncher(...args),
     pickClientDirectory: (...args) => bridge.pickClientDirectory(...args),
     getDiagnosticPreview: (...args) => bridge.getDiagnosticPreview(...args),
