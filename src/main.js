@@ -11,6 +11,8 @@ const { FoundationRunner } = require('./core/runner');
 const { RunCoordinator } = require('./core/run-coordinator');
 const { discoverDataCenters } = require('./core/datacenter-discovery');
 const { inspectClientDirectory } = require('./core/client-inspector');
+const { buildDiagnosticSnapshot, writeDiagnosticBundle } = require('./core/diagnostics');
+const { migrateLegacyUserData } = require('./core/user-data-migration');
 const { currentPlatform } = require('./platform');
 
 let configStore;
@@ -53,6 +55,29 @@ function saveWindowState(win) {
   } catch (error) { console.error('Failed to save window state', error); }
 }
 
+async function createDiagnosticSnapshot(clientId = null) {
+  const config = configStore.load();
+  const requestedClientId = String(clientId || config.active_client_id || '').trim() || null;
+  let environment;
+  try {
+    environment = await probeEnvironment(config, { platform: currentPlatform, clientId: requestedClientId });
+  } catch (error) {
+    environment = {
+      timestamp: new Date().toISOString(),
+      system: { platform: `${os.type()} ${os.release()}`, architecture: os.arch(), hostname: os.hostname() },
+      session: { type: currentPlatform.sessionType || 'unknown' },
+      tools: {}, launcher: { configured: Boolean(requestedClientId), readable: false, parsed: false, error: error.message, clientId: requestedClientId },
+      capabilities: []
+    };
+  }
+  return buildDiagnosticSnapshot({
+    config,
+    environment,
+    logs: logger.readRecent(200),
+    appInfo: { name: 'Enterprise Login Hub', version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, node: process.versions.node }
+  });
+}
+
 function createWindow() {
   const state = loadWindowState();
   const screenshotWidth = Number.parseInt(process.env.EAS_RPA_SCREENSHOT_WIDTH || '', 10);
@@ -65,7 +90,7 @@ function createWindow() {
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     resizable: true,
-    title: 'EAS 自动登录中心',
+    title: 'Enterprise Login Hub',
     icon: path.join(__dirname, '..', 'build', 'icons', '512x512.png'),
     backgroundColor: '#eef1f5',
     autoHideMenuBar: true,
@@ -120,9 +145,18 @@ function createWindow() {
 
 app.whenReady().then(() => {
   const dataDirectory = app.getPath('userData');
+  const migration = migrateLegacyUserData({
+    currentDirectory: dataDirectory,
+    legacyDirectories: [
+      path.join(app.getPath('appData'), 'eascloud-rpa-console'),
+      path.join(app.getPath('appData'), 'EAS自动登录中心'),
+      path.join(app.getPath('appData'), 'EAS 自动登录中心')
+    ]
+  });
   configStore = new ConfigStore(path.join(dataDirectory, 'config.yaml'));
   logger = new StructuredLogger(path.join(dataDirectory, 'logs'));
   configStore.ensure();
+  if (migration.migrated) logger.write('INFO', 'LEGACY_USER_DATA_MIGRATED', { migrated_files: migration.files });
   const javaAssetRoot = app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'java') : path.join(__dirname, '..', 'build', 'java');
   runner = new FoundationRunner({
     processManager: new ProcessManager(currentPlatform),
@@ -213,6 +247,20 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('app:paths', () => ({ userData: dataDirectory, config: configStore.filePath, logs: logger.logDirectory }));
+  ipcMain.handle('diagnostics:preview', async (_event, clientId) => createDiagnosticSnapshot(clientId));
+  ipcMain.handle('diagnostics:export', async (_event, clientId) => {
+    const snapshot = await createDiagnosticSnapshot(clientId);
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const result = await dialog.showSaveDialog({
+      title: '导出 EAS 诊断包',
+      defaultPath: `EAS-RPA-Diagnostics-${stamp}.zip`,
+      filters: [{ name: 'ZIP 诊断包', extensions: ['zip'] }]
+    });
+    if (result.canceled || !result.filePath) return { exported: false, canceled: true };
+    const written = writeDiagnosticBundle(result.filePath, snapshot);
+    logger.write('INFO', 'DIAGNOSTICS_EXPORTED', { run_id: null, account_id: null, stage: 'DIAGNOSTICS', status: 'COMPLETE', bytes: written.bytes, sha256: written.sha256 });
+    return { exported: true, filePath: written.filePath, bytes: written.bytes, sha256: written.sha256, summary: snapshot.summary };
+  });
   ipcMain.handle('task:start-foundation', async (_event, selection) => runCoordinator.runDataCenter(configStore.load(), selection));
   ipcMain.handle('task:start-account', async (_event, accountId) => runCoordinator.runAccount(configStore.load(), accountId));
   ipcMain.handle('task:stop', () => runner.stop());

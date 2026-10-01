@@ -14,28 +14,35 @@ class FoundationRunner {
     this.logger = logger;
     this.emit = emit || (() => {});
     this.assets = assets;
-    this.dependencies = { getCredential, probeEnvironment, waitForLoginWindow, automateLogin, ...dependencies };
+    const probeLoginControls = options => typeof platform.probeLoginControls === 'function' ? platform.probeLoginControls(options) : Promise.resolve(null);
+    this.dependencies = { getCredential, probeEnvironment, waitForLoginWindow, automateLogin, probeLoginControls, ...dependencies };
     this.active = null;
     this.ready = [];
   }
 
   event(runId, accountId, stage, status, extra = {}) {
-    const payload = { runId, accountId, stage, status, timestamp: new Date().toISOString(), ...extra };
+    const attempt = extra.attempt ?? this.active?.attempt ?? null;
+    const maxAttempts = extra.maxAttempts ?? this.active?.maxAttempts ?? null;
+    const payload = { runId, accountId, stage, status, timestamp: new Date().toISOString(), attempt, maxAttempts, ...extra };
     this.emit(payload);
     this.logger.write(status === 'FAILED' ? 'ERROR' : 'INFO', 'RUN_STATE_CHANGED', {
       run_id: runId, account_id: accountId, stage, status, pid: extra.pid || null, window_id: extra.window?.id || null,
-      backend: extra.window?.backend || extra.backend || null, elapsed_ms: extra.elapsedMs || null, retry_count: 0, error_code: extra.errorCode || null
+      backend: extra.window?.backend || extra.backend || null, elapsed_ms: extra.elapsedMs || null,
+      retry_count: attempt ? Math.max(0, attempt - 1) : 0, attempt, max_attempts: maxAttempts, error_code: extra.errorCode || null,
+      accessibility: extra.accessibility || null
     });
     return payload;
   }
 
-  async run(config) {
+  async run(config, runOptions = {}) {
     if (this.active) throw Object.assign(new Error('已有任务正在运行'), { code: 'RUN_ALREADY_ACTIVE' });
     const runId = this.logger.createRunId();
     const startedAt = Date.now();
     let currentAccountId = null;
     let credential = null;
-    this.active = { runId, cancelled: false, pid: null };
+    const attempt = Number.isInteger(runOptions.attempt) && runOptions.attempt > 0 ? runOptions.attempt : 1;
+    const maxAttempts = Number.isInteger(runOptions.maxAttempts) && runOptions.maxAttempts >= attempt ? runOptions.maxAttempts : attempt;
+    this.active = { runId, cancelled: false, pid: null, attempt, maxAttempts };
     try {
       this.event(runId, null, 'VALIDATE_CONFIG', 'RUNNING');
       const account = config.accounts.find(item => item.enabled);
@@ -72,6 +79,19 @@ class FoundationRunner {
         isCancelled: () => this.active?.cancelled,
         platform: this.platform
       });
+      if (environment.tools?.atspi) {
+        let accessibility = null;
+        try { accessibility = await this.dependencies.probeLoginControls({ pid: javaRecord.pid, title: config.ui.login_window_title }); }
+        catch (error) { accessibility = { ok: false, ready: false, code: error.code || 'ACCESSIBILITY_PROBE_FAILED' }; }
+        if (accessibility) {
+          this.event(runId, account.id, 'PROBE_LOGIN_CONTROLS', 'COMPLETE', {
+            pid: javaRecord.pid,
+            backend: 'atspi-readonly',
+            accessibility,
+            message: accessibility.ready ? 'AT-SPI 已暴露完整登录控件' : 'AT-SPI 控件树不完整，继续使用 Swing Agent'
+          });
+        }
+      }
       this.event(runId, account.id, 'SELECT_DATACENTER', 'RUNNING', { pid: javaRecord.pid, window, backend: 'java-swing-agent' });
       this.event(runId, account.id, 'SET_USERNAME', 'RUNNING', { pid: javaRecord.pid, backend: 'java-swing-agent' });
       this.event(runId, account.id, 'SET_PASSWORD', 'RUNNING', { pid: javaRecord.pid, backend: 'java-swing-agent' });

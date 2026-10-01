@@ -27,6 +27,8 @@
     storeCredential: async () => ({ stored: true, code: 'WEB_NOT_PERSISTED' }),
     deleteCredential: async () => ({ deleted: true, code: 'WEB_NOT_PERSISTED' }),
     getPaths: async () => ({ userData: '浏览器本地存储', config: '浏览器本地存储', logs: '仅桌面版提供' }),
+    getDiagnosticPreview: async () => ({ schema_version: 1, generated_at: new Date().toISOString(), app: { name: 'Enterprise Login Hub', version: 'web-preview' }, summary: { client_count: readConfig().clients?.length || 0, account_count: readConfig().accounts?.length || 0, launcher_ready: false, available_capabilities: 0, capability_count: 1, recent_log_count: 0 }, config: { clients: [], accounts: [] }, environment: { session: { type: 'browser' }, launcher: { parsed: false }, capabilities: [] }, recent_logs: [] }),
+    exportDiagnosticBundle: async () => ({ exported: false, code: 'DESKTOP_REQUIRED', message: '网页版不能导出桌面诊断包' }),
     startFoundationRun: async () => ({ status: 'FAILED', succeeded: 0, total: 0, message: '网页版不能控制本机 EAS，请使用 Windows 或 Ubuntu 桌面版' }),
     startAccountRun: async () => ({ status: 'FAILED', succeeded: 0, total: 0, message: '网页版不能控制本机 EAS，请使用 Windows 或 Ubuntu 桌面版' }),
     stopRun: async () => ({ stopped: false, code: 'DESKTOP_REQUIRED' }),

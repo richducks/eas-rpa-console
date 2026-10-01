@@ -38,7 +38,7 @@ class RunCoordinator {
     let result;
     do {
       attempt += 1;
-      result = await this.runner.run(configForAccount(config, account.id));
+      result = await this.runner.run(configForAccount(config, account.id), { attempt, maxAttempts: retryCount + 1 });
     } while (shouldRetry(result, attempt, retryCount));
     return { ...result, attempts: attempt };
   }

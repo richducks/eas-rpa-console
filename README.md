@@ -1,8 +1,6 @@
-# EAS 自动登录中心
+# Enterprise Login Hub
 
-当前源码版本为 **0.27.1**。在 0.27.0 多客户端模型基础上，这一版修复最大化/超宽窗口的固定内容宽度问题：主界面会随窗口流式扩展，工作区高度也跟随视口；同时统一使用用户指定的蓝色 EAS 蝴蝶图作为 Linux/Windows 桌面与窗口图标。
-
-![0.27.0 多客户端验收界面](docs/screenshots/v0.27.0/multi-client.png)
+当前源码版本为 **0.28.0**。这一版完成三项收口：一是把失败过程产品化，renderer 收拢桌面 API 边界、运行事件带阶段/重试上下文，诊断页可显示最近一次登录时间线并导出脱敏 ZIP；二是把 Linux 自动登录的可观测性推进到控件级，用只读 AT-SPI 探针检查登录控件是否真实暴露，同时继续由已验证的 Java Swing Agent 提交登录；三是把桌面应用品牌收口为 **Enterprise Login Hub / 企业登录中心**，发布包、窗口标题与桌面图标不再使用旧 EAS 品牌视觉，并为旧用户数据增加自动迁移。
 
 ## 目录结构
 
@@ -22,10 +20,10 @@
 
 Ubuntu 版本已在本机完成构建：
 
-- Ubuntu 免安装：`dist/EAS-RPA-Console-0.27.1-x86_64.AppImage`
-- Ubuntu/Debian 安装包：`dist/EAS-RPA-Console-0.27.1-amd64.deb`
+- Ubuntu 免安装：`dist/Enterprise-Login-Hub-0.28.0-x86_64.AppImage`
+- Ubuntu/Debian 安装包：`dist/Enterprise-Login-Hub-0.28.0-amd64.deb`
 
-Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.27.x 的多客户端模型在 Windows/Linux 共用；Windows 仍使用 DPAPI、`client.bat`、PowerShell/CIM 和 Java Swing Agent，Linux 使用 Secret Service、`client.sh`、`/proc`、X11/AT-SPI。macOS 保留 POSIX/Keychain 适配入口，在完成 EAS 实机验收前仍视为实验支持。
+Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.28.0 的多客户端、运行事件与诊断模型在 Windows/Linux 共用；Windows 仍使用 DPAPI、`client.bat`、PowerShell/CIM 和 Java Swing Agent，Linux 使用 Secret Service、`client.sh`、`/proc`、X11/AT-SPI。macOS 保留 POSIX/Keychain 适配入口，在完成 EAS 实机验收前仍视为实验支持。
 
 AppImage 可直接双击运行。如当前系统未启用 FUSE，建议安装 `.deb` 包。
 
@@ -71,18 +69,24 @@ npm run build:web
 - 以参数数组启动客户端，不经过 shell 或桌面图标双击。
 - 按 run ID、账号 ID 和 PID 记录任务创建的进程。
 - 使用 PID、窗口标题和 AT-SPI 识别登录窗口。
+- Linux 登录窗口出现后使用只读 AT-SPI 控件探针验证数据中心、用户名、密码和登录按钮的语义暴露情况；探针不读取或写入账号密码。
+- 实际登录仍由 Java Swing Agent 提交；用户名控件优先使用 `JLabel.getLabelFor()`、组件名与 AccessibleName 识别，语义证据不足时才兼容旧顺序策略。
 - 安全停止仅作用于当前任务明确持有的进程。
 - 实时活动、脱敏日志与明暗主题。
+- Renderer 业务代码统一通过 `desktop-api.js` 访问桌面能力，不再散布调用 preload bridge。
+- 登录事件记录阶段、尝试次数与错误上下文；诊断页显示最近运行时间线。
+- 可导出标准 ZIP 诊断包，配置摘要、环境能力和近期结构化日志在导出前脱敏/别名化，不包含密码明文。
+- 桌面窗口、发布包和应用图标使用中性品牌；EAS 仅作为目标客户端类型出现在必要的业务说明中。
 
 ## 安全说明
 
 Linux 密码通过系统 Keyring/Secret Service 读取；Windows 密码使用当前用户作用域的 DPAPI 加密存储。配置、日志及界面中不保存明文密码。
 
-运行时配置与日志通常位于 `~/.config/eascloud-rpa-console/`。仓库中的 `config.example.yaml` 仅含虚构示例。
+0.28.0 使用新的应用身份；首次启动会在新用户数据目录尚无配置时，自动从旧 `eascloud-rpa-console` 用户数据目录迁移配置、备份和窗口状态。实际运行目录以应用“诊断/路径”信息为准。仓库中的 `config.example.yaml` 仅含虚构示例。
 
 ## 历史版本
 
-已从旧发布包与 Windows 测试快照中恢复历史版本。Git 中保留 `v0.13.0` 至 `v0.23.0` 的可证明历史版本，其中 `v0.21.2-windows-test` 为独立 Windows 实机测试快照；`v0.24.x` 建立跨平台适配层，`v0.25.0` 完成平台实现隔离，`v0.26.0` 完成两轮独立验收，`v0.26.1` 修复响应式布局，`v0.27.0` 引入多 EAS 客户端一等模型、备注管理与旧配置自动迁移，`v0.27.1` 让最大化/超宽窗口真正流式扩展，并统一使用用户指定的 EAS 蝴蝶桌面图标。
+已从旧发布包与 Windows 测试快照中恢复历史版本。Git 中保留 `v0.13.0` 至 `v0.23.0` 的可证明历史版本，其中 `v0.21.2-windows-test` 为独立 Windows 实机测试快照；`v0.24.x` 建立跨平台适配层，`v0.25.0` 完成平台实现隔离，`v0.26.0` 完成两轮独立验收，`v0.26.1` 修复响应式布局，`v0.27.0` 引入多 EAS 客户端一等模型、备注管理与旧配置自动迁移，`v0.27.1` 让最大化/超宽窗口真正流式扩展并统一 EAS 图标，`v0.28.0` 收拢 renderer 桌面服务边界、增加运行时间线与脱敏诊断包，同时增加 Linux AT-SPI 控件级只读探针并强化 Swing Agent 语义控件选择。
 
 恢复版本的证据、分支设计和本地发布包归档位置见 [`docs/RECOVERED_HISTORY.md`](docs/RECOVERED_HISTORY.md)。
 
@@ -119,3 +123,12 @@ npm run acceptance
 ## 0.27.1 大窗口与图标验收
 
 - 大窗口流式布局与用户指定桌面图标：[`docs/RESPONSIVE_ICON_ACCEPTANCE_0.27.1.md`](docs/RESPONSIVE_ICON_ACCEPTANCE_0.27.1.md)
+
+## 0.28.0 可诊断架构与自动化可靠性验收
+
+- Brooks 工程轮：[`docs/ACCEPTANCE_BROOKS_0.28.0.md`](docs/ACCEPTANCE_BROOKS_0.28.0.md)
+- Jobs 产品轮：[`docs/ACCEPTANCE_PRODUCT_0.28.0.md`](docs/ACCEPTANCE_PRODUCT_0.28.0.md)
+- 发布勾选清单：[`docs/ACCEPTANCE_CHECKLIST_0.28.0.md`](docs/ACCEPTANCE_CHECKLIST_0.28.0.md)
+- AT-SPI 控件级探针与 Swing Agent 语义选择：[`docs/AUTOMATION_ACCEPTANCE_0.28.0.md`](docs/AUTOMATION_ACCEPTANCE_0.28.0.md)
+- 诊断中心宽屏：[`docs/screenshots/v0.28.0/diagnostics.png`](docs/screenshots/v0.28.0/diagnostics.png)
+- 诊断中心窄屏：[`docs/screenshots/v0.28.0/diagnostics-narrow.png`](docs/screenshots/v0.28.0/diagnostics-narrow.png)

@@ -1,14 +1,14 @@
 {
-  "name": "eascloud-rpa-console",
-  "version": "0.27.1",
+  "name": "enterprise-login-hub",
+  "version": "0.28.0",
   "private": true,
-  "description": "EAS Cloud multi-account RPA desktop console",
+  "description": "Enterprise client automatic login desktop console",
   "author": {
-    "name": "EAS RPA Team",
+    "name": "Enterprise Login Hub Team",
     "email": "noreply@localhost"
   },
-  "homepage": "https://localhost/eas-rpa-console",
-  "desktopName": "eas-rpa-console.desktop",
+  "homepage": "https://localhost/enterprise-login-hub",
+  "desktopName": "enterprise-login-hub.desktop",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -16,7 +16,7 @@
     "build:windows": "node scripts/require-host.js win32 && electron-builder --win nsis --x64",
     "build:mac": "node scripts/require-host.js darwin && electron-builder --mac dmg --x64 --arm64",
     "build:web": "node scripts/build-web.js",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/platform/index.js && node --check src/platform/shared.js && node --check src/platform/windows.js && node --check src/platform/linux.js && node --check src/platform/macos.js && node --check src/platform/generic.js && node --check src/core/config.js && node --check src/core/client-registry.js && node --check src/core/client-inspector.js && node --check src/core/credentials.js && node --check src/core/environment.js && node --check src/core/launcher.js && node --check src/core/process-manager.js && node --check src/core/windowing.js && node --check src/core/runner.js && node --check src/core/run-coordinator.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/platform/index.js && node --check src/platform/shared.js && node --check src/platform/windows.js && node --check src/platform/linux.js && node --check src/platform/macos.js && node --check src/platform/generic.js && node --check src/core/config.js && node --check src/core/client-registry.js && node --check src/core/client-inspector.js && node --check src/core/credentials.js && node --check src/core/environment.js && node --check src/core/launcher.js && node --check src/core/process-manager.js && node --check src/core/windowing.js && node --check src/core/runner.js && node --check src/core/run-coordinator.js && node --check src/core/diagnostics.js && node --check src/core/user-data-migration.js && node --check src/renderer/desktop-api.js && node --check src/renderer/run-state.js",
     "test": "node --test",
     "acceptance": "node scripts/acceptance-check.js"
   },
@@ -33,9 +33,9 @@
     "yaml": "^2.9.1"
   },
   "build": {
-    "appId": "com.eascloud.rpa.console",
-    "productName": "EAS自动登录中心",
-    "artifactName": "EAS-RPA-Console-${version}-${arch}.${ext}",
+    "appId": "com.enterprise.login.hub",
+    "productName": "Enterprise Login Hub",
+    "artifactName": "Enterprise-Login-Hub-${version}-${arch}.${ext}",
     "asar": true,
     "files": [
       "src/**/*",
@@ -63,7 +63,7 @@
       ],
       "category": "Utility",
       "icon": "build/icons",
-      "executableName": "eas-rpa-console",
+      "executableName": "enterprise-login-hub",
       "syncDesktopName": true
     },
     "win": {
@@ -71,7 +71,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "EAS-RPA-Console-${version}-Setup-${arch}.${ext}"
+      "artifactName": "Enterprise-Login-Hub-${version}-Setup-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -80,12 +80,12 @@
       "createStartMenuShortcut": true
     },
     "appImage": {
-      "artifactName": "EAS-RPA-Console-${version}-${arch}.AppImage"
+      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.AppImage"
     },
     "deb": {
-      "artifactName": "EAS-RPA-Console-${version}-${arch}.deb",
-      "synopsis": "EAS Cloud 多账号自动登录控制中心",
-      "description": "用于 Ubuntu 的 EAS Cloud 多账号自动登录、Keyring 凭据和环境能力管理工具。"
+      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.deb",
+      "synopsis": "Enterprise client automatic login control center",
+      "description": "Enterprise client automatic login, credential and environment management tool for Ubuntu."
     }
   }
 }

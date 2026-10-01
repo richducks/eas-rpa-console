@@ -1,3 +1,7 @@
+const desktop = window.easApp.desktop;
+const runTimeline = window.easApp.runState;
+const stageLabels = window.easApp.stageLabels;
+
 let appConfig = null;
 let configPath = '';
 let clients = [];
@@ -38,6 +42,27 @@ function addLog(level, text) {
 function renderLogs() {
   $('#terminal').innerHTML = logs.map(([time, level, text]) => `<div class="log-line"><span class="time">${escapeHtml(time)}</span> <span class="${level.toLowerCase()}">[${escapeHtml(level)}]</span> ${escapeHtml(text)}</div>`).join('') || '<div class="log-line">本次会话暂无日志。</div>';
   $('#terminal').scrollTop = $('#terminal').scrollHeight;
+}
+
+function renderRunTimeline() {
+  const snapshot = runTimeline.snapshot();
+  const rows = snapshot.recentEvents.slice(-16);
+  const summary = $('#run-timeline-summary');
+  if (!rows.length) {
+    summary.textContent = '还没有运行记录。开始一次登录后，这里会显示实际执行阶段。';
+    $('#run-timeline').innerHTML = '<div class="timeline-empty">暂无运行阶段</div>';
+    return;
+  }
+  const statusLabel = { RUNNING: '正在执行', SUCCESS: '登录成功', FAILED: '登录失败', STOPPED: '已停止' }[snapshot.status] || snapshot.status;
+  const attemptText = snapshot.attempt && snapshot.maxAttempts ? ` · 尝试 ${snapshot.attempt}/${snapshot.maxAttempts}` : '';
+  summary.textContent = `${statusLabel}${attemptText} · 最近 ${rows.length} 个阶段事件`;
+  $('#run-timeline').innerHTML = rows.map(event => {
+    const statusClass = String(event.status || 'RUNNING').toLowerCase();
+    const attempt = event.attempt && event.maxAttempts ? `尝试 ${event.attempt}/${event.maxAttempts}` : '';
+    const details = [event.message, event.errorCode, event.backend].filter(Boolean).join(' · ');
+    const time = event.timestamp ? new Date(event.timestamp).toLocaleTimeString('zh-CN', { hour12: false }) : '';
+    return `<div class="timeline-row ${escapeHtml(statusClass)}"><span class="timeline-dot"></span><div class="timeline-copy"><strong>${escapeHtml(event.label || event.stage)}</strong><small>${escapeHtml(details || event.group || '运行阶段')}</small></div><span class="timeline-meta">${escapeHtml([attempt, time].filter(Boolean).join(' · '))}</span></div>`;
+  }).join('');
 }
 
 function selectedClient() {
@@ -187,13 +212,13 @@ async function persistConfig() {
   appConfig.accounts = accounts;
   delete appConfig.launcher;
   if (appConfig.ui) delete appConfig.ui.data_centers;
-  return window.easDesktop.saveConfig(appConfig);
+  return desktop.saveConfig(appConfig);
 }
 
 async function checkCredentials() {
   credentialStates = {};
   await Promise.all(accounts.map(async account => {
-    try { credentialStates[account.id] = Boolean((await window.easDesktop.checkCredential(account.id)).available); }
+    try { credentialStates[account.id] = Boolean((await desktop.checkCredential(account.id)).available); }
     catch { credentialStates[account.id] = false; }
   }));
   renderAccounts(); updateReadiness();
@@ -209,7 +234,7 @@ function populateSettings() {
 }
 
 async function loadConfig() {
-  const result = await window.easDesktop.getConfig();
+  const result = await desktop.getConfig();
   appConfig = result.config;
   configPath = result.path;
   clients = Array.isArray(appConfig.clients) ? appConfig.clients : [];
@@ -254,7 +279,7 @@ async function inspectClientFormDirectory(directory) {
   clientInspection = null;
   box.classList.remove('good', 'bad');
   box.innerHTML = '<strong>正在识别客户端…</strong><small>检查启动文件和版本信息。</small>';
-  const result = await window.easDesktop.inspectClient(directory);
+  const result = await desktop.inspectClient(directory);
   clientInspection = result;
   box.classList.toggle('good', result.valid === true);
   box.classList.toggle('bad', result.valid === false);
@@ -386,7 +411,7 @@ async function refreshDataCenters() {
   const button = $('#refresh-datacenters');
   button.disabled = true;
   try {
-    const result = await window.easDesktop.discoverDataCenters(selectedClientId);
+    const result = await desktop.discoverDataCenters(selectedClientId);
     if (!result.ok) {
       $('#datacenter-source').textContent = '读取失败';
       toast(result.message || '数据中心读取失败，可手动添加');
@@ -465,7 +490,7 @@ async function deleteCurrentAccount() {
   const index = accounts.indexOf(account); accounts.splice(index, 1);
   const saved = await persistConfig();
   if (!saved.valid) { accounts.splice(index, 0, account); return toast(saved.errors[0]); }
-  const credential = await window.easDesktop.deleteCredential(account.id); delete credentialStates[account.id];
+  const credential = await desktop.deleteCredential(account.id); delete credentialStates[account.id];
   closeAccountModal(); renderClientManager(); renderCenters(); renderAccounts(); updateReadiness();
   toast(credential.deleted || credential.code === 'CREDENTIAL_MISSING' ? '账号已删除' : '账号已删除；旧密码凭据未能清理');
 }
@@ -486,7 +511,7 @@ $('#account-form').onsubmit = async event => {
   const saved = await persistConfig();
   if (!saved.valid) { if (isNew) accounts = accounts.filter(item => item !== account); else Object.assign(account, snapshot); return toast(saved.errors[0]); }
   if (password) {
-    const stored = await window.easDesktop.storeCredential(account.id, password);
+    const stored = await desktop.storeCredential(account.id, password);
     if (!stored.stored) { if (isNew) accounts = accounts.filter(item => item.id !== account.id); else Object.assign(account, snapshot); await persistConfig(); return toast('密码未能写入系统安全存储，本次修改已回滚'); }
     credentialStates[account.id] = true;
   }
@@ -496,10 +521,11 @@ $('#account-form').onsubmit = async event => {
 async function runSingle(accountId) {
   if (running) return stopRun();
   const account = accounts.find(item => item.id === accountId && item.client_id === selectedClientId); if (!account) return;
-  try { credentialStates[accountId] = Boolean((await window.easDesktop.checkCredential(accountId)).available); } catch { credentialStates[accountId] = false; }
+  try { credentialStates[accountId] = Boolean((await desktop.checkCredential(accountId)).available); } catch { credentialStates[accountId] = false; }
   if (!credentialStates[accountId]) { renderAccounts(); toast('先为此账号设置密码'); return openAccountModal(accountId); }
+  runTimeline.clear(); renderRunTimeline();
   running = true; activeAccountId = accountId; updateReadiness(); renderAccounts(); addLog('INFO', `开始登录 ${selectedClient()?.remark || ''} / ${account.data_center} / ${account.username}`);
-  try { const result = await window.easDesktop.startAccountRun(accountId); toast(result.status === 'SUCCESS' ? '登录成功' : result.message || '登录失败'); }
+  try { const result = await desktop.startAccountRun(accountId); toast(result.status === 'SUCCESS' ? '登录成功' : result.message || '登录失败'); }
   catch (error) { addLog('WARN', `登录调用失败：${error.message}`); toast('登录失败，请查看诊断'); }
   finally { running = false; activeAccountId = null; updateReadiness(); renderAccounts(); }
 }
@@ -511,20 +537,23 @@ async function runBatch() {
   const enabled = enabledCurrentAccounts(); if (!enabled.length) return toast('请至少启用一个账号');
   await checkCredentials(); const missing = enabled.find(account => credentialStates[account.id] !== true);
   if (missing) { toast(`${missing.username} 还没有可用密码`); return openAccountModal(missing.id); }
+  runTimeline.clear(); renderRunTimeline();
   running = true; updateReadiness(); $('#run-button').textContent = '停止登录'; addLog('INFO', `开始批量登录 ${selectedClient()?.remark || ''} / ${selectedDataCenter}，共 ${enabled.length} 个账号`);
-  try { const result = await window.easDesktop.startFoundationRun({ clientId: selectedClientId, dataCenter: selectedDataCenter }); toast(result.status === 'SUCCESS' ? `登录完成：${result.succeeded}/${result.total}` : result.message || '批量登录结束'); }
+  try { const result = await desktop.startFoundationRun({ clientId: selectedClientId, dataCenter: selectedDataCenter }); toast(result.status === 'SUCCESS' ? `登录完成：${result.succeeded}/${result.total}` : result.message || '批量登录结束'); }
   catch (error) { addLog('WARN', `批量登录调用失败：${error.message}`); toast('批量登录失败，请查看诊断'); }
   finally { running = false; $('#run-button').textContent = '登录已启用账号'; updateReadiness(); renderAccounts(); }
 }
 
 async function stopRun() {
-  const result = await window.easDesktop.stopRun(); toast(result.stopped ? '已停止本次登录相关进程' : '当前没有可停止的登录任务');
+  const result = await desktop.stopRun(); toast(result.stopped ? '已停止本次登录相关进程' : '当前没有可停止的登录任务');
 }
 
-const stageLabels = { VALIDATE_CONFIG:'检查配置',VALIDATE_CREDENTIAL:'检查密码',DISCOVER_ENV:'检查环境',START_CLIENT:'启动 EAS',WAIT_PROCESS:'等待客户端',WAIT_LOGIN_WINDOW:'等待登录窗口',SELECT_DATACENTER:'选择数据中心',SET_USERNAME:'填写用户名',SET_PASSWORD:'填写密码',SUBMIT_LOGIN:'提交登录',VERIFY_LOGIN:'确认登录',SUCCESS:'登录成功',FAILED:'登录失败',STOPPED:'已停止' };
 function handleTaskEvent(event) {
+  runTimeline.record(event);
+  renderRunTimeline();
   const label = stageLabels[event.stage] || event.stage; const level = event.status === 'FAILED' ? 'WARN' : event.status === 'SUCCESS' ? 'SUCCESS' : 'INFO';
-  addLog(level, `${label}${event.message ? `：${event.message}` : ''}${event.errorCode ? ` (${event.errorCode})` : ''}`);
+  const attempt = event.attempt && event.maxAttempts ? ` [${event.attempt}/${event.maxAttempts}]` : '';
+  addLog(level, `${label}${attempt}${event.message ? `：${event.message}` : ''}${event.errorCode ? ` (${event.errorCode})` : ''}`);
 }
 
 async function probeEnvironment() {
@@ -537,7 +566,7 @@ async function probeEnvironment() {
   const probingClientId = selectedClientId;
   summary.classList.remove('good'); summary.innerHTML = '<strong>正在检查运行环境…</strong><p>不会修改 EAS 配置。</p>';
   try {
-    const env = await window.easDesktop.probeEnvironment(probingClientId);
+    const env = await desktop.probeEnvironment(probingClientId);
     if (probingClientId !== selectedClientId) return;
     const ready = Boolean(env.launcher?.parsed); launcherReady = ready; launcherReadyClientId = probingClientId; updateReadiness();
     summary.classList.toggle('good', ready);
@@ -546,6 +575,30 @@ async function probeEnvironment() {
     $('#capability-list').innerHTML = (env.capabilities || []).map(item => `<div class="capability-row ${item.available ? 'ok' : ''}"><span class="capability-dot"></span><div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.detail)}</small></div><span class="capability-status">${escapeHtml(item.status)}</span></div>`).join('');
     addLog('INFO', `环境诊断完成：client=${selectedClient()?.remark || probingClientId}, launcher=${ready ? 'ready' : 'not-ready'}`);
   } catch (error) { if (probingClientId === selectedClientId) { launcherReady = false; launcherReadyClientId = probingClientId; updateReadiness(); summary.innerHTML = `<strong>诊断失败</strong><p>${escapeHtml(error.message)}</p>`; addLog('WARN', `环境诊断失败：${error.message}`); } }
+}
+
+async function exportDiagnostics() {
+  const button = $('#export-diagnostics');
+  const state = $('#diagnostic-export-state');
+  const previousText = button.textContent;
+  button.disabled = true;
+  button.textContent = '正在导出…';
+  try {
+    const result = await desktop.exportDiagnosticBundle(selectedClientId);
+    if (!result.exported) {
+      if (!result.canceled) toast(result.message || '当前环境不能导出诊断包');
+      return;
+    }
+    const size = result.bytes ? `${Math.max(1, Math.round(result.bytes / 1024))} KB` : '已生成';
+    state.textContent = `最近一次诊断包已导出（${size}），账号、主机名与凭据字段已脱敏。`;
+    toast('诊断包已导出');
+  } catch (error) {
+    addLog('WARN', `诊断包导出失败：${error.message}`);
+    toast('诊断包导出失败');
+  } finally {
+    button.disabled = false;
+    button.textContent = previousText;
+  }
 }
 
 function goTo(page) {
@@ -568,8 +621,8 @@ $('#manage-clients').onclick = openClientManager;
 $('#settings-manage-clients').onclick = openClientManager;
 $('#client-select').onchange = event => activateClient(event.currentTarget.value);
 $('#add-client').onclick = () => openClientEditor();
-$('#browse-client-editor').onclick = async () => { const directory = await window.easDesktop.pickClientDirectory(); if (directory) await inspectClientFormDirectory(directory); };
-$('#browse-client-launcher').onclick = async () => { const file = await window.easDesktop.pickLauncher(); if (file) $('#client-form').elements.desktopFile.value = file; };
+$('#browse-client-editor').onclick = async () => { const directory = await desktop.pickClientDirectory(); if (directory) await inspectClientFormDirectory(directory); };
+$('#browse-client-launcher').onclick = async () => { const file = await desktop.pickLauncher(); if (file) $('#client-form').elements.desktopFile.value = file; };
 $('#client-form').elements.clientDirectory.onchange = event => { if (event.currentTarget.value.trim()) inspectClientFormDirectory(event.currentTarget.value.trim()); };
 $('#delete-client').onclick = deleteCurrentClient;
 $$('.client-modal-close').forEach(item => item.onclick = closeClientManager);
@@ -577,6 +630,7 @@ $$('.client-editor-close').forEach(item => item.onclick = closeClientEditor);
 $('#client-modal').onclick = event => { if (event.target === $('#client-modal')) closeClientManager(); };
 $('#client-editor-modal').onclick = event => { if (event.target === $('#client-editor-modal')) closeClientEditor(); };
 $('#probe-button').onclick = probeEnvironment;
+$('#export-diagnostics').onclick = exportDiagnostics;
 $('#clear-logs').onclick = () => { logs = []; renderLogs(); };
 $('#settings-button').onclick = () => goTo('settings');
 $('#theme-button').onclick = () => { document.body.classList.toggle('dark'); try { localStorage.setItem('eas-theme', document.body.classList.contains('dark') ? 'dark' : 'light'); } catch {} };
@@ -600,7 +654,7 @@ $('#save-settings').onclick = async () => {
 async function boot() {
   try {
     try { document.body.classList.toggle('dark', localStorage.getItem('eas-theme') === 'dark'); } catch {}
-    renderLogs(); await loadConfig(); window.easDesktop.onTaskEvent(handleTaskEvent);
+    renderLogs(); renderRunTimeline(); await loadConfig(); desktop.onTaskEvent(handleTaskEvent);
     const saved = (() => { try { return localStorage.getItem('eas-active-page'); } catch { return null; } })();
     if (['dashboard','environment','logs','settings'].includes(saved)) goTo(saved);
     await probeEnvironment();

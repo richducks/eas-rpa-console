@@ -22,7 +22,28 @@ test('状态机使用账号绑定的客户端完成登录', async () => {
   const result = await runner.run(config);
   assert.equal(result.status, 'SUCCESS'); assert.equal(probedClientId, 'c1');
   assert.deepEqual(events.map(e => e.stage), ['VALIDATE_CONFIG','VALIDATE_CREDENTIAL','DISCOVER_ENV','START_CLIENT','WAIT_PROCESS','WAIT_LOGIN_WINDOW','SELECT_DATACENTER','SET_USERNAME','SET_PASSWORD','SUBMIT_LOGIN','VERIFY_LOGIN','SUCCESS']);
+  assert.equal(events.every(event => event.attempt === 1 && event.maxAttempts === 1), true);
   assert.equal(runner.stop().stopped, true);
+});
+
+test('Linux AT-SPI 控件探针记录语义就绪度，但登录仍由稳定 Swing Agent 完成', async () => {
+  const config = runtimeConfig(); const events = []; let probeCalls = 0; let automationCalls = 0;
+  const processManager = { launch: () => ({ pid: 200, exited: false }), waitUntilAlive: async () => true, waitForDescendant: async () => ({ pid: 201, command: '/java com.kingdee.eas' }), registerOwnedPid: () => ({ pid: 201 }), isAlive: () => true, stopRun: () => ({ stopped: true, count: 2 }) };
+  const runner = new FoundationRunner({ processManager, logger: { createRunId: () => 'probe-run', write: () => {} }, emit: event => events.push(event), dependencies: {
+    getCredential: async () => ({ available: true, password: 'not-a-real-password' }),
+    probeEnvironment: async () => ({ session: { type: 'x11' }, tools: { atspi: true } }),
+    waitForLoginWindow: async options => ({ id: '0xcafe', pid: options.pid, title: '金蝶EAS Cloud系统登录', backend: 'atspi' }),
+    probeLoginControls: async options => { probeCalls += 1; assert.equal(options.pid, 201); return { ok: true, ready: false, code: 'PARTIAL', signals: { dataCenter: true, username: true, password: false, loginButton: true } }; },
+    automateLogin: async () => { automationCalls += 1; return { backend: 'java-swing-agent' }; }
+  }});
+  const result = await runner.run(config);
+  assert.equal(result.status, 'SUCCESS');
+  assert.equal(result.backend, 'java-swing-agent');
+  assert.equal(probeCalls, 1); assert.equal(automationCalls, 1);
+  const probeEvent = events.find(event => event.stage === 'PROBE_LOGIN_CONTROLS');
+  assert.equal(probeEvent.backend, 'atspi-readonly');
+  assert.equal(probeEvent.accessibility.ready, false);
+  assert.match(probeEvent.message, /Swing Agent/);
 });
 
 test('账号绑定不存在客户端时明确失败且不启动进程', async () => {

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('easDesktop', {
   storeCredential: (accountId, password) => ipcRenderer.invoke('credentials:store', { accountId, password }),
   deleteCredential: (accountId) => ipcRenderer.invoke('credentials:delete', accountId),
   getPaths: () => ipcRenderer.invoke('app:paths'),
+  getDiagnosticPreview: (clientId) => ipcRenderer.invoke('diagnostics:preview', clientId),
+  exportDiagnosticBundle: (clientId) => ipcRenderer.invoke('diagnostics:export', clientId),
   startFoundationRun: (selection) => ipcRenderer.invoke('task:start-foundation', selection),
   startAccountRun: (accountId) => ipcRenderer.invoke('task:start-account', accountId),
   stopRun: () => ipcRenderer.invoke('task:stop'),

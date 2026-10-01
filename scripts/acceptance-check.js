@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -38,13 +39,23 @@ for (const forbidden of ['powershell.exe', 'taskkill.exe', 'secret-tool', '/proc
 const html = read('src/renderer/index.html');
 for (const required of ['3 步完成设置', '当前客户端', '管理客户端', 'EAS 客户端', '数据中心', '登录账号', '运行诊断']) assert.ok(html.includes(required), `首次使用路径缺少：${required}`);
 for (const forbidden of ['Keyring 凭据', 'RPA CONTROL CENTER', '自动化能力矩阵']) assert.equal(html.includes(forbidden), false, `主界面不应暴露实现术语：${forbidden}`);
+assert.ok(html.includes('<title>企业登录中心</title>'), '窗口可见标题必须使用中性应用品牌');
+assert.ok(html.includes('<strong>企业登录中心</strong>'), '页头品牌必须使用中性应用品牌');
+assert.equal(/金蝶|Kingdee/.test(html), false, 'renderer 可见 HTML 不得包含厂商品牌标识');
+assert.equal(packageJson.build.productName, 'Enterprise Login Hub', '桌面应用显示名必须使用中性品牌');
+assert.ok(packageJson.build.artifactName.startsWith('Enterprise-Login-Hub-'), '发布包文件名必须使用中性品牌');
 for (const required of ['manual-datacenter', 'delete-account', 'client-modal', 'client-editor-modal', 'delete-client']) assert.ok(html.includes(required), `失败/维护路径缺少一致的界面入口：${required}`);
 const renderer = read('src/renderer/app.js');
 assert.equal(renderer.includes('window.prompt('), false, '主流程不得回退到浏览器原生 prompt');
 assert.ok(renderer.includes('await checkCredentials();'), '批量登录前必须预检查凭据，避免任务启动后才发现缺密码');
 assert.ok(renderer.includes('client_id: selectedClientId'), '新增账号必须显式绑定当前客户端');
-assert.ok(renderer.includes("startFoundationRun({ clientId: selectedClientId, dataCenter: selectedDataCenter })"), '批量登录必须同时传客户端和数据中心边界');
+assert.ok(renderer.includes("desktop.startFoundationRun({ clientId: selectedClientId, dataCenter: selectedDataCenter })"), '批量登录必须同时传客户端和数据中心边界');
 assert.ok(renderer.includes('linkedAccounts'), '删除客户端必须检查账号引用');
+assert.equal(renderer.includes('window.easDesktop'), false, 'renderer 业务代码不得绕过 desktop-api 服务边界直接访问 preload bridge');
+assert.ok(read('src/renderer/desktop-api.js').includes('exportDiagnosticBundle'), '桌面 API 服务必须暴露诊断包导出能力');
+assert.ok(read('src/renderer/run-state.js').includes('class RunTimeline'), '运行阶段必须由独立状态模型维护');
+assert.ok(html.includes('export-diagnostics'), '诊断页必须提供诊断包导出入口');
+assert.ok(html.includes('run-timeline'), '诊断页必须展示运行阶段时间线');
 
 const configSource = read('src/core/config.js');
 const registrySource = read('src/core/client-registry.js');
@@ -71,14 +82,30 @@ assert.ok(mainProcess.includes('EAS_RPA_SCREENSHOT_WIDTH'), '响应式布局必�
 assert.ok(mainProcess.includes("ipcMain.handle('client:inspect'"), '客户端路径与版本探测必须由桌面主进程提供明确边界');
 assert.ok(mainProcess.includes("icon: path.join(__dirname, '..', 'build', 'icons', '512x512.png')"), '桌面窗口必须使用统一应用图标');
 assert.equal(packageJson.build.linux.icon, 'build/icons', 'Linux 桌面包必须使用标准尺寸图标目录');
-assert.equal(packageJson.build.win.icon, 'build/icon.png', 'Windows 安装包必须使用用户指定原始图标');
-assert.ok(packageJson.build.files.includes('build/icon.png'), '运行时必须保留用户指定原始图标');
+assert.equal(packageJson.build.win.icon, 'build/icon.png', 'Windows 安装包必须使用统一的中性应用图标');
+assert.ok(packageJson.build.files.includes('build/icon.png'), '运行时必须保留中性应用图标');
 assert.ok(packageJson.build.files.includes('build/icons/512x512.png'), '运行时必须打包标准 512px 窗口图标');
 for (const size of [16,32,48,64,128,256,512,1024]) assert.ok(fs.existsSync(path.join(root, `build/icons/${size}x${size}.png`)), `缺少标准桌面图标尺寸：${size}`);
+const iconDigest = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'build/icon.png'))).digest('hex');
+assert.notEqual(iconDigest, '37b475814389782e848af9a3718e28395ab1f47e065967a207c3af3a2d3cd9bf', '0.28.0 不得回退到旧 EAS 蝴蝶图标');
 
 const coordinator = read('src/core/run-coordinator.js');
 assert.ok(coordinator.includes('RETRYABLE_CODES'), '重试必须使用显式瞬时错误白名单');
+assert.ok(coordinator.includes('maxAttempts: retryCount + 1'), '重试次数必须进入运行事件上下文');
+const diagnosticsSource = read('src/core/diagnostics.js');
+assert.ok(diagnosticsSource.includes('writeDiagnosticBundle'), '核心层必须提供诊断包导出实现');
+assert.ok(diagnosticsSource.includes("'[REDACTED]'"), '诊断导出必须具备显式脱敏规则');
+assert.ok(read('src/core/user-data-migration.js').includes('migrateLegacyUserData'), '品牌重命名必须提供旧用户数据自动迁移，不能让升级看起来像配置丢失');
 assert.equal(coordinator.includes('NON_RETRYABLE_CODES'), false, '未知错误不得默认重试');
+const runnerSource = read('src/core/runner.js');
+const linuxSource = read('src/platform/linux.js');
+const swingAgentSource = read('src/automation/java/DataCenterAgent.java');
+assert.ok(runnerSource.includes('PROBE_LOGIN_CONTROLS'), 'Linux 登录窗口出现后必须记录控件级辅助功能探针结果');
+assert.ok(linuxSource.includes('probe_atspi_controls.py'), 'Linux 平台层必须提供 AT-SPI 登录控件只读探针');
+assert.ok(fs.existsSync(path.join(root, 'src/automation/probe_atspi_controls.py')), '发布源码必须包含 AT-SPI 控件探针');
+assert.ok(packageJson.build.asarUnpack.includes('src/automation/*.py'), 'Python 自动化探针必须从 asar 解包后可被系统 Python 执行');
+assert.ok(swingAgentSource.includes('findUsernameField'), 'Swing Agent 必须按语义选择用户名控件，不能只依赖最后一个文本框');
+assert.ok(swingAgentSource.includes('getLabelFor()'), 'Swing Agent 应优先使用 JLabel 与输入框的显式关联');
 
 const manager = read('src/core/process-manager.js');
 assert.ok(manager.includes('stopRun(runId)'), '失败恢复必须支持按 runId 回收全部进程');

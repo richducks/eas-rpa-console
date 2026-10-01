@@ -30,6 +30,7 @@ test('Linux 适配器统一 Desktop、Shell、Java 与 AT-SPI 策略', () => {
   assert.equal(platform.defaultDesktopFile, '/opt/Kingdee/EASCloud.desktop');
   assert.equal(platform.defaultClientDirectory, null);
   assert.equal(platform.supportsAtspi, true);
+  assert.equal(typeof platform.probeLoginControls, 'function');
   assert.equal(typeof platform.credentials.get, 'function');
   assert.equal(typeof platform.stopProcess, 'function');
   assert.equal(typeof platform.descendants, 'function');

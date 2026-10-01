@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
-  <title>EAS 自动登录</title>
+  <title>企业登录中心</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <div class="brand"><span class="brand-mark">EA</span><div><strong>EAS 自动登录</strong><small>一次配置，直接登录</small></div></div>
+      <div class="brand"><span class="brand-mark">EL</span><div><strong>企业登录中心</strong><small>一次配置，直接登录</small></div></div>
       <nav class="main-nav" aria-label="主导航">
         <button class="nav-item active" data-page="dashboard">登录</button>
         <button class="nav-item" data-page="environment">诊断</button>
@@ -62,10 +62,12 @@
       </section>
 
       <section class="page" id="environment-page">
-        <div class="page-head"><div><h1>运行诊断</h1><p>只有登录失败时才需要来这里。结果会直接告诉你哪里未准备好。</p></div><button class="secondary-button" id="probe-button">重新检查</button></div>
+        <div class="page-head"><div><h1>运行诊断</h1><p>先看环境，再看最近一次登录走到了哪一步。需要协助时可直接导出脱敏诊断包。</p></div><div class="page-actions"><button class="quiet-button" id="export-diagnostics">导出诊断包</button><button class="secondary-button" id="probe-button">重新检查</button></div></div>
         <div class="diagnostic-summary card" id="diagnostic-summary"><strong>正在检查运行环境…</strong><p>不会修改 EAS 配置。</p></div>
         <div class="diagnostic-grid" id="environment-grid"></div>
-        <section class="card"><div class="card-head"><div><h2>能力检查</h2><p>绿色表示已具备，黄色表示登录时可能受限。</p></div></div><div id="capability-list"></div></section>
+        <section class="card run-timeline-card"><div class="card-head"><div><h2>最近一次登录</h2><p id="run-timeline-summary">还没有运行记录。开始一次登录后，这里会显示实际执行阶段。</p></div></div><div id="run-timeline" class="run-timeline"><div class="timeline-empty">暂无运行阶段</div></div></section>
+        <section class="card diagnostic-capabilities"><div class="card-head"><div><h2>能力检查</h2><p>绿色表示已具备，黄色表示登录时可能受限。</p></div></div><div id="capability-list"></div></section>
+        <div class="diagnostic-privacy"><strong>诊断包不会包含密码。</strong><span id="diagnostic-export-state">账号、主机名和凭据字段会自动脱敏，内部账号/客户端标识会别名化。</span></div>
       </section>
 
       <section class="page" id="logs-page">
@@ -125,6 +127,8 @@
   </div>
 
   <script src="web-bridge.js"></script>
+  <script src="desktop-api.js"></script>
+  <script src="run-state.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

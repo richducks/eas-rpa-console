@@ -1,9 +1,26 @@
 const fs = require('fs');
+const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { collectDescendants, createKeyringCredentialStore, stopPosixProcess } = require('./shared');
 
 const execFileAsync = promisify(execFile);
+
+function runtimeAutomationScript(name) {
+  const source = path.join(__dirname, '..', 'automation', name);
+  return source.includes('app.asar') ? source.replace('app.asar', 'app.asar.unpacked') : source;
+}
+
+async function probeAtspiControls(pid, title) {
+  const script = runtimeAutomationScript('probe_atspi_controls.py');
+  try {
+    const result = await execFileAsync('python3', [script, String(pid), title || ''], { timeout: 6000, maxBuffer: 64 * 1024 });
+    return JSON.parse(result.stdout || '{}');
+  } catch (error) {
+    try { return JSON.parse(error.stdout || '{}'); }
+    catch { return { ok: false, code: error.code || 'ACCESSIBILITY_PROBE_FAILED', ready: false }; }
+  }
+}
 
 function parseWmctrl(output, pid, expectedTitle) {
   for (const line of output.split(/\r?\n/)) {
@@ -108,6 +125,9 @@ function createLinuxAdapter({ rawPlatform = 'linux', environment = process.env }
       try { await execFileAsync('python3', ['-c', 'import dogtail'], { timeout: 3000 }); dogtail = true; } catch { /* absent */ }
       try { await execFileAsync('python3', ['-c', 'import gi; gi.require_version("Atspi","2.0"); from gi.repository import Atspi'], { timeout: 3000 }); atspi = true; } catch { /* absent */ }
       return { dogtail, atspi };
+    },
+    async probeLoginControls({ pid, title }) {
+      return probeAtspiControls(pid, title);
     },
     describeCapabilities({ session, tools, launcher }) {
       const windowTools = Boolean(tools.wmctrl || (tools.xwininfo && tools.xprop));

@@ -56,6 +56,49 @@ public final class DataCenterAgent {
 
     private static String decode(String value) { return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8); }
 
+    private static void collectLabels(Component component, List<JLabel> labels) {
+        if (!component.isVisible()) return;
+        if (component instanceof JLabel) labels.add((JLabel) component);
+        if (component instanceof Container) for (Component child : ((Container) component).getComponents()) collectLabels(child, labels);
+    }
+
+    private static String semanticName(JTextField field) {
+        StringBuilder value = new StringBuilder();
+        if (field.getName() != null) value.append(' ').append(field.getName());
+        if (field.getToolTipText() != null) value.append(' ').append(field.getToolTipText());
+        if (field.getAccessibleContext() != null && field.getAccessibleContext().getAccessibleName() != null) value.append(' ').append(field.getAccessibleContext().getAccessibleName());
+        return value.toString().toLowerCase();
+    }
+
+    private static JTextField findUsernameField(List<JTextField> fields, List<JLabel> labels) {
+        for (JLabel label : labels) {
+            String text = label.getText() == null ? "" : label.getText().trim().toLowerCase();
+            Component target = label.getLabelFor();
+            if ((text.contains("用户名") || text.contains("用户") || text.contains("账号") || text.contains("user") || text.contains("account"))
+                    && target instanceof JTextField && !(target instanceof JPasswordField)) return (JTextField) target;
+        }
+        JTextField best = null;
+        int bestScore = -1;
+        for (JTextField field : fields) {
+            if (!field.isEditable() || !field.isEnabled()) continue;
+            String name = semanticName(field);
+            int score = 1;
+            if (name.contains("用户名") || name.contains("username")) score += 100;
+            else if (name.contains("用户") || name.contains("账号") || name.contains("user") || name.contains("account") || name.contains("login")) score += 50;
+            if (score >= bestScore) { best = field; bestScore = score; }
+        }
+        return best;
+    }
+
+    private static int loginButtonScore(AbstractButton button) {
+        if (!button.isEnabled() || button.getText() == null) return -1;
+        String text = button.getText().trim();
+        if ("登录".equals(text)) return 100;
+        if (text.contains("登录")) return 70;
+        if ("login".equalsIgnoreCase(text) || "sign in".equalsIgnoreCase(text)) return 60;
+        return -1;
+    }
+
     private static void login(List<String> lines) {
         String outputPath = decode(lines.get(1));
         try {
@@ -85,12 +128,17 @@ public final class DataCenterAgent {
             targetCombo.setSelectedIndex(targetIndex);
             targetCombo.setSelectedItem(targetItem);
             if (!dataCenter.equals(String.valueOf(targetCombo.getSelectedItem()))) { writeError(outputPath, "DATACENTER_VERIFY_FAILED"); return; }
-            JTextField usernameField = null;
+            List<JLabel> labels = new ArrayList<JLabel>();
+            for (Window window : Window.getWindows()) if (window.isShowing()) collectLabels(window, labels);
+            JTextField usernameField = findUsernameField(fields, labels);
             JPasswordField passwordField = null;
-            for (JTextField field : fields) if (field.isEditable() && field.isEnabled()) usernameField = field;
             for (Window window : Window.getWindows()) if (window.isShowing()) passwordField = findPassword(window, passwordField);
             AbstractButton loginButton = null;
-            for (AbstractButton button : buttons) if (button.isEnabled() && button.getText() != null && button.getText().contains("登录")) loginButton = button;
+            int loginButtonScore = -1;
+            for (AbstractButton button : buttons) {
+                int score = loginButtonScore(button);
+                if (score > loginButtonScore) { loginButton = button; loginButtonScore = score; }
+            }
             if (usernameField == null) { writeError(outputPath, "USERNAME_FIELD_NOT_FOUND"); return; }
             if (passwordField == null) { writeError(outputPath, "PASSWORD_FIELD_NOT_FOUND"); return; }
             if (loginButton == null) { writeError(outputPath, "LOGIN_BUTTON_NOT_FOUND"); return; }
