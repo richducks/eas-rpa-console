@@ -9,7 +9,7 @@ const { currentPlatform } = require('../platform');
 const SETTINGS_DESKTOP_NAME = 'EASCloudSetting.desktop';
 
 function settingsDesktopPath(homeDirectory = os.homedir()) {
-  return path.join(homeDirectory, 'Desktop', SETTINGS_DESKTOP_NAME);
+  return path.join(homeDirectory, 'kingdee', SETTINGS_DESKTOP_NAME);
 }
 
 function failure(message, code) {

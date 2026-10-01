@@ -4,9 +4,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createPlatformAdapter } = require('../src/platform');
-const { resolveClientSettingsSpec, launchClientSettings } = require('../src/core/client-settings');
+const { settingsDesktopPath, resolveClientSettingsSpec, launchClientSettings } = require('../src/core/client-settings');
 
 const linux = createPlatformAdapter('linux', {});
+
+test('默认配置启动器回退到安装目录而不是桌面', () => {
+  assert.equal(settingsDesktopPath('/home/tester'), '/home/tester/kingdee/EASCloudSetting.desktop');
+});
 
 function createClientRoot(prefix = 'eas-settings-') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

@@ -62,7 +62,7 @@ npm run build:web
 - EAS 版本仅在有可靠证据时展示；无法确认时使用兼容模式，不阻断运行。
 - 从 0.26.x 单客户端结构自动迁移，并保留 `config.yaml.pre-multi-client.bak`。
 - 账号启用、停用与添加。
-- 登录页提供“客户端配置”入口：Linux 优先打开当前客户端 `bin/set-url.sh`；若客户端目录未带该脚本，则兼容 `~/Desktop/EASCloudSetting.desktop`。
+- 登录页提供“客户端配置”入口：Linux 优先打开当前客户端 `bin/set-url.sh`；若客户端目录未带该脚本，则回退到安装目录 `~/kingdee/EASCloudSetting.desktop`，不依赖桌面快捷方式。
 - 当前机器的 `/home/sducks/Desktop/EASCloudSetting.desktop` 已验证可解析到 `/home/sducks/kingdee/eas/client/bin/set-url.sh`；启动时使用参数数组且 `shell:false`。
 - Linux X11/Wayland 与 Windows 会话、窗口工具、AT-SPI、Secret Service/DPAPI 和启动器的真实探测。
 - Linux `.desktop` 与 Windows `client.bat` 启动路径解析及自动化能力矩阵。
