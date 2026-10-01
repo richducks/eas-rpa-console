@@ -12,6 +12,8 @@ const { RunCoordinator } = require('./core/run-coordinator');
 const { discoverDataCenters } = require('./core/datacenter-discovery');
 const { inspectClientDirectory } = require('./core/client-inspector');
 const { launchClientSettings } = require('./core/client-settings');
+const { readEasConnectionSettings, writeEasConnectionSettings } = require('./core/eas-connection-settings');
+const { syncDesktopIntegration } = require('./core/desktop-integration');
 const { buildDiagnosticSnapshot, writeDiagnosticBundle } = require('./core/diagnostics');
 const { migrateLegacyUserData } = require('./core/user-data-migration');
 const { currentPlatform } = require('./platform');
@@ -22,6 +24,9 @@ let runner;
 let runCoordinator;
 
 if (process.env.EAS_RPA_USER_DATA_DIR) app.setPath('userData', path.resolve(process.env.EAS_RPA_USER_DATA_DIR));
+else app.setPath('userData', path.join(app.getPath('appData'), 'enterprise-login-hub'));
+
+const launchMode = process.argv.find(arg => arg.startsWith('--mode='))?.split('=')[1] || 'login';
 
 const MIN_WINDOW_WIDTH = 420;
 const MIN_WINDOW_HEIGHT = 420;
@@ -75,7 +80,7 @@ async function createDiagnosticSnapshot(clientId = null) {
     config,
     environment,
     logs: logger.readRecent(200),
-    appInfo: { name: 'Enterprise Login Hub', version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, node: process.versions.node }
+    appInfo: { name: 'EAS Cloud 登录', version: app.getVersion(), packaged: app.isPackaged, electron: process.versions.electron, node: process.versions.node }
   });
 }
 
@@ -85,13 +90,13 @@ function createWindow() {
   const screenshotHeight = Number.parseInt(process.env.EAS_RPA_SCREENSHOT_HEIGHT || '', 10);
   const forcedScreenshotSize = Boolean(process.env.EAS_RPA_SCREENSHOT && Number.isFinite(screenshotWidth) && Number.isFinite(screenshotHeight));
   const win = new BrowserWindow({
-    width: forcedScreenshotSize ? Math.max(MIN_WINDOW_WIDTH, screenshotWidth) : state?.width || 960,
-    height: forcedScreenshotSize ? Math.max(MIN_WINDOW_HEIGHT, screenshotHeight) : state?.height || 680,
+    width: forcedScreenshotSize ? Math.max(MIN_WINDOW_WIDTH, screenshotWidth) : state?.width || 1180,
+    height: forcedScreenshotSize ? Math.max(MIN_WINDOW_HEIGHT, screenshotHeight) : state?.height || 760,
     ...(!forcedScreenshotSize && state ? { x: state.x, y: state.y } : {}),
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     resizable: true,
-    title: 'Enterprise Login Hub',
+    title: 'EAS RPA 工作台',
     icon: path.join(__dirname, '..', 'build', 'icons', '512x512.png'),
     backgroundColor: '#eef1f5',
     autoHideMenuBar: true,
@@ -115,7 +120,18 @@ function createWindow() {
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       const screenshotPage = process.env.EAS_RPA_SCREENSHOT_PAGE;
-      if (['dashboard', 'environment', 'logs', 'settings'].includes(screenshotPage)) await win.webContents.executeJavaScript(`goTo('${screenshotPage}')`);
+      if (['environment', 'logs', 'settings'].includes(screenshotPage)) await win.webContents.executeJavaScript(`goTo('${screenshotPage}')`);
+      if (['workbench', 'home', 'apps', 'tasks'].includes(screenshotPage)) {
+        await win.webContents.executeJavaScript(`(() => {
+          showWorkbenchDemo();
+          const auth = document.getElementById('auth-view');
+          const workbench = document.getElementById('workbench-view');
+          if (auth) { auth.hidden = true; auth.style.display = 'none'; }
+          if (workbench) { workbench.hidden = false; workbench.style.display = 'grid'; }
+          return { authHidden: auth?.hidden, workbenchHidden: workbench?.hidden };
+        })()`);
+        if (screenshotPage !== 'workbench') await win.webContents.executeJavaScript(`showWorkspacePage('${screenshotPage}')`);
+      }
       if (screenshotPage === 'environment') await win.webContents.executeJavaScript('probeEnvironment()');
       const screenshotModal = process.env.EAS_RPA_SCREENSHOT_MODAL;
       if (screenshotModal === 'clients') await win.webContents.executeJavaScript('openClientManager()');
@@ -129,10 +145,10 @@ function createWindow() {
           scrollWidth: document.documentElement.scrollWidth,
           scrollHeight: document.documentElement.scrollHeight,
           bodyScrollWidth: document.body.scrollWidth,
-          mainWidth: Math.round(document.querySelector('main').getBoundingClientRect().width),
-          workspaceHeight: Math.round(document.querySelector('.workspace').getBoundingClientRect().height),
-          workspaceColumns: getComputedStyle(document.querySelector('.workspace')).gridTemplateColumns,
-          background: getComputedStyle(document.querySelector('.app-shell')).backgroundColor
+          authVisible: !document.getElementById('auth-view')?.hidden,
+          workbenchVisible: !document.getElementById('workbench-view')?.hidden,
+          workbenchColumns: document.querySelector('.workbench-view') ? getComputedStyle(document.querySelector('.workbench-view')).gridTemplateColumns : null,
+          background: getComputedStyle(document.querySelector('.rpa-root')).backgroundColor
         })`);
         fs.writeFileSync(process.env.EAS_RPA_LAYOUT_REPORT, JSON.stringify(layout, null, 2));
       }
@@ -158,6 +174,21 @@ app.whenReady().then(() => {
   logger = new StructuredLogger(path.join(dataDirectory, 'logs'));
   configStore.ensure();
   if (migration.migrated) logger.write('INFO', 'LEGACY_USER_DATA_MIGRATED', { migrated_files: migration.files });
+  if (currentPlatform.isLinux && app.isPackaged) {
+    try {
+      const home = os.homedir();
+      const executable = fs.existsSync('/usr/bin/eas-cloud-login') ? '/usr/bin/eas-cloud-login' : (process.env.APPIMAGE || process.execPath);
+      syncDesktopIntegration({
+        homeDirectory: home,
+        executable,
+        clientIcon: path.join(home, '.local', 'share', 'icons', 'hicolor', '32x32', 'apps', 'kingdee-eas-client.png'),
+        settingIcon: path.join(home, 'kingdee', 'eas', 'client', 'bin', 'set-url.ico'),
+        fallbackIcon: path.join(__dirname, '..', 'build', 'icons', '512x512.png')
+      });
+    } catch (error) {
+      logger.write('WARN', 'DESKTOP_INTEGRATION_FAILED', { error_code: error.code || 'DESKTOP_INTEGRATION_FAILED', message: error.message });
+    }
+  }
   const javaAssetRoot = app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'java') : path.join(__dirname, '..', 'build', 'java');
   runner = new FoundationRunner({
     processManager: new ProcessManager(currentPlatform),
@@ -228,7 +259,7 @@ app.whenReady().then(() => {
       account.password_keyring_service,
       account.password_keyring_key,
       request.password,
-      `EAS RPA · ${account.name || account.id}`
+      `EAS Cloud 登录 · ${account.name || account.id}`
     );
     logger.write(result.stored ? 'INFO' : 'ERROR', result.stored ? 'CREDENTIAL_STORED' : 'CREDENTIAL_STORE_FAILED', {
       run_id: null,
@@ -248,13 +279,15 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('app:paths', () => ({ userData: dataDirectory, config: configStore.filePath, logs: logger.logDirectory }));
+  ipcMain.handle('app:launch-mode', () => launchMode);
+  ipcMain.handle('app:hide-window', event => { BrowserWindow.fromWebContents(event.sender)?.hide(); return { hidden: true }; });
   ipcMain.handle('diagnostics:preview', async (_event, clientId) => createDiagnosticSnapshot(clientId));
   ipcMain.handle('diagnostics:export', async (_event, clientId) => {
     const snapshot = await createDiagnosticSnapshot(clientId);
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     const result = await dialog.showSaveDialog({
       title: '导出 EAS 诊断包',
-      defaultPath: `EAS-RPA-Diagnostics-${stamp}.zip`,
+      defaultPath: `EAS-Cloud-Diagnostics-${stamp}.zip`,
       filters: [{ name: 'ZIP 诊断包', extensions: ['zip'] }]
     });
     if (result.canceled || !result.filePath) return { exported: false, canceled: true };
@@ -277,6 +310,22 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('client:inspect', (_event, directory) => inspectClientDirectory(directory, currentPlatform));
+  ipcMain.handle('eas-settings:get', (_event, clientId) => {
+    const client = configStore.load().clients.find(item => item.id === clientId);
+    try { return { ok: true, ...readEasConnectionSettings(client) }; }
+    catch (error) { return { ok: false, code: error.code || 'EAS_SETTINGS_READ_FAILED', message: error.message }; }
+  });
+  ipcMain.handle('eas-settings:save', (_event, request) => {
+    const client = configStore.load().clients.find(item => item.id === request?.clientId);
+    try {
+      const result = writeEasConnectionSettings(client, request?.values || {});
+      logger.write('INFO', 'EAS_CONNECTION_SETTINGS_SAVED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'COMPLETE', client_id: request?.clientId, changed: result.changed });
+      return { ok: true, ...result };
+    } catch (error) {
+      logger.write('ERROR', 'EAS_CONNECTION_SETTINGS_FAILED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'FAILED', client_id: request?.clientId, error_code: error.code || 'EAS_SETTINGS_SAVE_FAILED' });
+      return { ok: false, code: error.code || 'EAS_SETTINGS_SAVE_FAILED', message: error.message };
+    }
+  });
   ipcMain.handle('client:open-settings', (_event, clientId) => {
     const client = configStore.load().clients.find(item => item.id === clientId);
     try {

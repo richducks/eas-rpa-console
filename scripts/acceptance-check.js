@@ -37,13 +37,13 @@ for (const forbidden of ['powershell.exe', 'taskkill.exe', 'secret-tool', '/proc
 }
 
 const html = read('src/renderer/index.html');
-for (const required of ['3 步完成设置', '当前客户端', '管理客户端', '客户端配置', 'EAS 客户端', '数据中心', '登录账号', '运行诊断']) assert.ok(html.includes(required), `首次使用路径缺少：${required}`);
-for (const forbidden of ['Keyring 凭据', 'RPA CONTROL CENTER', '自动化能力矩阵']) assert.equal(html.includes(forbidden), false, `主界面不应暴露实现术语：${forbidden}`);
-assert.ok(html.includes('<title>企业登录中心</title>'), '窗口可见标题必须使用中性应用品牌');
-assert.ok(html.includes('<strong>企业登录中心</strong>'), '页头品牌必须使用中性应用品牌');
-assert.equal(/金蝶|Kingdee/.test(html), false, 'renderer 可见 HTML 不得包含厂商品牌标识');
-assert.equal(packageJson.build.productName, 'Enterprise Login Hub', '桌面应用显示名必须使用中性品牌');
-assert.ok(packageJson.build.artifactName.startsWith('Enterprise-Login-Hub-'), '发布包文件名必须使用中性品牌');
+for (const required of ['direct-login-form', 'shell-data-center', 'shell-username', 'shell-password', 'workbench-view', 'workspace-home-page', 'workspace-apps-page', 'workspace-tasks-page', 'diagnostic-drawer', 'settings-drawer', 'eas-update-server', 'eas-server']) assert.ok(html.includes(required), `Electron 工作台缺少：${required}`);
+for (const forbidden of ['Keyring 凭据', '自动化能力矩阵', '企业登录中心']) assert.equal(html.includes(forbidden), false, `主界面不应继续暴露旧实现术语：${forbidden}`);
+assert.ok(html.includes('<title>EAS RPA 工作台</title>'), '窗口标题必须使用 EAS RPA 工作台');
+assert.ok(html.includes('EAS RPA'), '登录页必须使用 RPA 工作台视觉身份');
+assert.ok(html.includes('应用中心'), '登录后必须存在 Electron 应用中心');
+assert.equal(packageJson.build.productName, 'EAS RPA 工作台', '桌面应用显示名必须使用 EAS RPA 工作台');
+assert.ok(packageJson.build.artifactName.startsWith('EAS-RPA-Workbench-'), '发布包文件名必须使用 EAS RPA Workbench 名称');
 for (const required of ['manual-datacenter', 'delete-account', 'client-modal', 'client-editor-modal', 'delete-client']) assert.ok(html.includes(required), `失败/维护路径缺少一致的界面入口：${required}`);
 const renderer = read('src/renderer/app.js');
 assert.equal(renderer.includes('window.prompt('), false, '主流程不得回退到浏览器原生 prompt');
@@ -53,9 +53,12 @@ assert.ok(renderer.includes("desktop.startFoundationRun({ clientId: selectedClie
 assert.ok(renderer.includes('linkedAccounts'), '删除客户端必须检查账号引用');
 assert.equal(renderer.includes('window.easDesktop'), false, 'renderer 业务代码不得绕过 desktop-api 服务边界直接访问 preload bridge');
 assert.ok(read('src/renderer/desktop-api.js').includes('exportDiagnosticBundle'), '桌面 API 服务必须暴露诊断包导出能力');
-assert.ok(read('src/renderer/desktop-api.js').includes('openClientSettings'), '登录页客户端配置必须通过桌面 API 服务边界调用');
-assert.ok(read('src/core/client-settings.js').includes("'set-url.sh'"), '客户端配置入口必须解析 EAS set-url.sh');
-assert.ok(read('src/core/client-settings.js').includes('shell: false'), '客户端配置不得通过 shell 命令字符串启动');
+assert.ok(read('src/renderer/desktop-api.js').includes('getEasSettings'), '内置 EAS 配置必须通过桌面 API 服务边界读取');
+assert.ok(read('src/renderer/desktop-api.js').includes('saveEasSettings'), '内置 EAS 配置必须通过桌面 API 服务边界保存');
+assert.ok(read('src/core/eas-connection-settings.js').includes("'UPDATE_SERVER'"), '内置配置必须覆盖更新服务器');
+assert.ok(read('src/core/eas-connection-settings.js').includes("'EAS_SERVER'"), '内置配置必须覆盖 EAS 服务器');
+assert.ok(read('src/core/desktop-integration.js').includes('EASCloudClient.desktop'), 'EASCloudClient 必须由用户级应用菜单入口接管');
+assert.ok(read('src/core/desktop-integration.js').includes('EASCloudSetting.desktop'), 'EASCloudSetting 必须由用户级应用菜单入口接管');
 assert.ok(read('src/renderer/run-state.js').includes('class RunTimeline'), '运行阶段必须由独立状态模型维护');
 assert.ok(html.includes('export-diagnostics'), '诊断页必须提供诊断包导出入口');
 assert.ok(html.includes('run-timeline'), '诊断页必须展示运行阶段时间线');
@@ -69,15 +72,12 @@ assert.ok(discoverySource.includes("account.client_id === client.id"), '数据�
 
 const css = read('src/renderer/styles.css');
 assert.equal((css.match(/:root\{/g) || []).length, 1, '视觉变量必须只有一套根定义，避免主题层叠互相覆盖');
-assert.ok(css.includes('.setup-card'), '首次使用卡片必须有明确视觉层级');
-assert.equal(css.includes('min-width:680px'), false, '窗口不得再用固定 680px 最小页面宽度制造横向滚动');
-assert.ok(css.includes('overflow-x:hidden'), '页面必须显式禁止整窗横向溢出');
-assert.ok(css.includes('.app-shell{width:100%;min-width:0;min-height:100vh'), '应用背景必须覆盖完整视口，避免窗口放大后露出底色');
-assert.ok(css.includes('@media(max-width:720px)'), '窄窗口必须具备单列响应式断点');
-assert.ok(css.includes('.workspace{grid-template-columns:1fr;min-height:0}'), '窄窗口工作区必须从双栏重排为单栏');
-assert.ok(css.includes('main{width:100%;max-width:none'), '大窗口主内容必须跟随视口流式扩展，不能再设置固定最大内容宽度');
-assert.ok(css.includes('min-height:max(470px,calc(100vh - 330px))'), '大窗口工作区必须随视口高度扩展，减少底部空黑区');
-assert.ok(css.includes('@media(min-width:1400px)'), '超宽窗口必须有独立的布局扩展规则');
+assert.ok(css.includes('.auth-view'), '登录界面必须是 Electron RPA 风格独立视图');
+assert.ok(css.includes('.workbench-view'), '登录后必须保留 Electron 工作台视图');
+assert.ok(css.includes('.workbench-sidebar'), '工作台必须提供统一侧边导航');
+assert.ok(css.includes('.side-drawer'), '诊断与配置必须内置为工作台抽屉');
+assert.equal(css.includes('min-width:680px'), false, '窗口不得使用固定 680px 最小页面宽度制造横向滚动');
+assert.ok(css.includes('@media(max-width:980px)'), '工作台必须具备窄窗口响应式断点');
 
 const mainProcess = read('src/main.js');
 assert.ok(mainProcess.includes('const MIN_WINDOW_WIDTH = 420;'), '桌面窗口必须保留可用的最小宽度');
@@ -104,6 +104,7 @@ const runnerSource = read('src/core/runner.js');
 const linuxSource = read('src/platform/linux.js');
 const swingAgentSource = read('src/automation/java/DataCenterAgent.java');
 assert.ok(runnerSource.includes('PROBE_LOGIN_CONTROLS'), 'Linux 登录窗口出现后必须记录控件级辅助功能探针结果');
+assert.ok(runnerSource.includes('CONCEAL_LOGIN_WINDOW'), '前置登录壳必须尝试隐藏原生 EAS 登录窗口');
 assert.ok(linuxSource.includes('probe_atspi_controls.py'), 'Linux 平台层必须提供 AT-SPI 登录控件只读探针');
 assert.ok(fs.existsSync(path.join(root, 'src/automation/probe_atspi_controls.py')), '发布源码必须包含 AT-SPI 控件探针');
 assert.ok(packageJson.build.asarUnpack.includes('src/automation/*.py'), 'Python 自动化探针必须从 asar 解包后可被系统 Python 执行');
@@ -116,5 +117,5 @@ assert.ok(manager.includes('stopRun(runId)'), '失败恢复必须支持按 runId
 console.log(`acceptance: PASS v${packageJson.version}`);
 console.log('architecture: host-OS boundary PASS');
 console.log('failure recovery: bounded retry + run cleanup PASS');
-console.log('product first-run: 3-step path PASS');
-console.log('visual system: single root token set PASS');
+console.log('product shell: Electron login + persistent workbench PASS');
+console.log('visual system: RPA desktop workspace PASS');

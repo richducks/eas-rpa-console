@@ -21,7 +21,7 @@ test('状态机使用账号绑定的客户端完成登录', async () => {
   }});
   const result = await runner.run(config);
   assert.equal(result.status, 'SUCCESS'); assert.equal(probedClientId, 'c1');
-  assert.deepEqual(events.map(e => e.stage), ['VALIDATE_CONFIG','VALIDATE_CREDENTIAL','DISCOVER_ENV','START_CLIENT','WAIT_PROCESS','WAIT_LOGIN_WINDOW','SELECT_DATACENTER','SET_USERNAME','SET_PASSWORD','SUBMIT_LOGIN','VERIFY_LOGIN','SUCCESS']);
+  assert.deepEqual(events.map(e => e.stage), ['VALIDATE_CONFIG','VALIDATE_CREDENTIAL','DISCOVER_ENV','START_CLIENT','WAIT_PROCESS','WAIT_LOGIN_WINDOW','CONCEAL_LOGIN_WINDOW','SELECT_DATACENTER','SET_USERNAME','SET_PASSWORD','SUBMIT_LOGIN','VERIFY_LOGIN','SUCCESS']);
   assert.equal(events.every(event => event.attempt === 1 && event.maxAttempts === 1), true);
   assert.equal(runner.stop().stopped, true);
 });

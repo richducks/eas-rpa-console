@@ -1,6 +1,6 @@
-# Enterprise Login Hub
+# EAS RPA 工作台
 
-当前源码版本为 **0.28.1**。在 0.28.0 的诊断、自动化可靠性与中性品牌收口基础上，这一版把 EAS 客户端连接配置直接放到登录页：点击“客户端配置”即可打开当前客户端的 `bin/set-url.sh`，并兼容桌面 `EASCloudSetting.desktop` 作为回退入口。
+当前源码版本为 **0.30.0**。这一版把产品方向改为现代 Electron/RPA 工作台：登录、运行检测、客户端连接配置和自动化任务统一放在一个桌面应用里；登录成功后不会退出 Electron，而是进入侧边导航式工作台。真实 EAS 客户端仍作为底层业务会话运行，业务单据页面将按模块逐步迁移到 Electron，不把尚未接入的数据页面伪装成已完成。
 
 ## 目录结构
 
@@ -20,10 +20,10 @@
 
 Ubuntu 版本已在本机完成构建：
 
-- Ubuntu 免安装：`dist/Enterprise-Login-Hub-0.28.1-x86_64.AppImage`
-- Ubuntu/Debian 安装包：`dist/Enterprise-Login-Hub-0.28.1-amd64.deb`
+- Ubuntu 免安装：`dist/EAS-RPA-Workbench-0.30.0-x86_64.AppImage`
+- Ubuntu/Debian 安装包：`dist/EAS-RPA-Workbench-0.30.0-amd64.deb`
 
-Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.28.1 延续 0.28.0 的多客户端、运行事件与诊断模型；Windows 仍使用 DPAPI、`client.bat`、PowerShell/CIM 和 Java Swing Agent，Linux 使用 Secret Service、`client.sh`、`/proc`、X11/AT-SPI。macOS 保留 POSIX/Keychain 适配入口，在完成 EAS 实机验收前仍视为实验支持。
+Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.30.0 延续多客户端、运行事件与诊断模型；Linux 额外负责把原生登录窗隐藏到后台，并创建 `EASCloudClient.desktop` / `EASCloudSetting.desktop` 两个“显示应用”入口。
 
 AppImage 可直接双击运行。如当前系统未启用 FUSE，建议安装 `.deb` 包。
 
@@ -56,14 +56,14 @@ npm run build:web
 
 ## 当前能力
 
-- 运行中心与串行登录任务。
+- EAS 风格前置登录窗口：语言、数据中心、用户名、密码、登录、重置直接在主界面完成。
 - 保存多个 EAS 客户端安装目录/版本，并使用可编辑备注快速切换。
 - 每个客户端独立维护数据中心；账号显式绑定客户端，避免多版本串线。
 - EAS 版本仅在有可靠证据时展示；无法确认时使用兼容模式，不阻断运行。
 - 从 0.26.x 单客户端结构自动迁移，并保留 `config.yaml.pre-multi-client.bak`。
 - 账号启用、停用与添加。
-- 登录页提供“客户端配置”入口：Linux 优先打开当前客户端 `bin/set-url.sh`；若客户端目录未带该脚本，则回退到安装目录 `~/kingdee/EASCloudSetting.desktop`，不依赖桌面快捷方式。
-- 当前机器的 `/home/sducks/Desktop/EASCloudSetting.desktop` 已验证可解析到 `/home/sducks/kingdee/eas/client/bin/set-url.sh`；启动时使用参数数组且 `shell:false`。
+- 原 `EASCloudSetting.desktop` 功能已内置：直接安全读写当前客户端 `bin/set-client-env.sh` 中的更新服务器、EAS 服务器、JVM 内存以及按需更新/CDN/预热/HTTPS 开关；首次修改前自动备份。
+- Linux 在 `~/.local/share/applications/` 创建 `EASCloudClient.desktop`（登录模式）和 `EASCloudSetting.desktop`（配置模式），同时清理桌面上的同名副本。
 - Linux X11/Wayland 与 Windows 会话、窗口工具、AT-SPI、Secret Service/DPAPI 和启动器的真实探测。
 - Linux `.desktop` 与 Windows `client.bat` 启动路径解析及自动化能力矩阵。
 - 启动器、超时和失败策略的 YAML 持久化。
@@ -71,20 +71,22 @@ npm run build:web
 - 以参数数组启动客户端，不经过 shell 或桌面图标双击。
 - 按 run ID、账号 ID 和 PID 记录任务创建的进程。
 - 使用 PID、窗口标题和 AT-SPI 识别登录窗口。
-- Linux 登录窗口出现后使用只读 AT-SPI 控件探针验证数据中心、用户名、密码和登录按钮的语义暴露情况；探针不读取或写入账号密码。
-- 实际登录仍由 Java Swing Agent 提交；用户名控件优先使用 `JLabel.getLabelFor()`、组件名与 AccessibleName 识别，语义证据不足时才兼容旧顺序策略。
+- Linux 登录窗口出现后使用只读 AT-SPI 控件探针验证控件，并优先通过 `wmctrl`/`xdotool` 隐藏原生登录窗，让用户只看到 Electron 登录页与工作台。
+- 实际登录仍由 Java Swing Agent 提交；用户名控件优先使用 `JLabel.getLabelFor()`、组件名与 AccessibleName 识别。当前业务数据仍来自真实 EAS 会话，Electron 业务页面按模块逐步接入。
 - 安全停止仅作用于当前任务明确持有的进程。
 - 实时活动、脱敏日志与明暗主题。
 - Renderer 业务代码统一通过 `desktop-api.js` 访问桌面能力，不再散布调用 preload bridge。
 - 登录事件记录阶段、尝试次数与错误上下文；诊断页显示最近运行时间线。
 - 可导出标准 ZIP 诊断包，配置摘要、环境能力和近期结构化日志在导出前脱敏/别名化，不包含密码明文。
-- 桌面窗口、发布包和应用图标使用中性品牌；EAS 仅作为目标客户端类型出现在必要的业务说明中。
+- 本项目当前完成的是 Electron 外壳、登录、诊断、配置与工作台框架，不宣称已经重写全部 EAS 业务客户端；财务、供应链等真实业务页面需要继续接入 EAS 数据/服务接口。
 
 ## 安全说明
 
 Linux 密码通过系统 Keyring/Secret Service 读取；Windows 密码使用当前用户作用域的 DPAPI 加密存储。配置、日志及界面中不保存明文密码。
 
 0.28.0 使用新的应用身份；首次启动会在新用户数据目录尚无配置时，自动从旧 `eascloud-rpa-console` 用户数据目录迁移配置、备份和窗口状态。实际运行目录以应用“诊断/路径”信息为准。仓库中的 `config.example.yaml` 仅含虚构示例。
+
+0.30.0 继续复用该用户数据目录，避免包装形态变化导致账号、客户端和凭据引用看起来“丢失”。EAS 连接配置写入的是客户端原有 `set-client-env.sh`，不是复制一套平行配置。
 
 ## 历史版本
 

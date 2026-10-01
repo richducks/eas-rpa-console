@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('easDesktop', {
   storeCredential: (accountId, password) => ipcRenderer.invoke('credentials:store', { accountId, password }),
   deleteCredential: (accountId) => ipcRenderer.invoke('credentials:delete', accountId),
   getPaths: () => ipcRenderer.invoke('app:paths'),
+  getLaunchMode: () => ipcRenderer.invoke('app:launch-mode'),
+  hideWindow: () => ipcRenderer.invoke('app:hide-window'),
   getDiagnosticPreview: (clientId) => ipcRenderer.invoke('diagnostics:preview', clientId),
   exportDiagnosticBundle: (clientId) => ipcRenderer.invoke('diagnostics:export', clientId),
   startFoundationRun: (selection) => ipcRenderer.invoke('task:start-foundation', selection),
@@ -21,6 +23,8 @@ contextBridge.exposeInMainWorld('easDesktop', {
     return () => ipcRenderer.removeListener('task:event', wrapped);
   },
   inspectClient: (directory) => ipcRenderer.invoke('client:inspect', directory),
+  getEasSettings: (clientId) => ipcRenderer.invoke('eas-settings:get', clientId),
+  saveEasSettings: (clientId, values) => ipcRenderer.invoke('eas-settings:save', { clientId, values }),
   openClientSettings: (clientId) => ipcRenderer.invoke('client:open-settings', clientId),
   pickLauncher: () => ipcRenderer.invoke('launcher:pick'),
   pickClientDirectory: () => ipcRenderer.invoke('client-directory:pick')

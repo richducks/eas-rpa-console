@@ -79,6 +79,10 @@ class FoundationRunner {
         isCancelled: () => this.active?.cancelled,
         platform: this.platform
       });
+      if (typeof this.platform.concealLoginWindow === 'function') {
+        const conceal = await this.platform.concealLoginWindow(window, environment.tools || {}).catch(error => ({ hidden: false, code: error.code || 'WINDOW_HIDE_FAILED' }));
+        this.event(runId, account.id, 'CONCEAL_LOGIN_WINDOW', 'COMPLETE', { pid: javaRecord.pid, backend: conceal.backend || null, message: conceal.hidden ? '已隐藏原生登录窗口' : '原生登录窗口保持可见' });
+      }
       if (environment.tools?.atspi) {
         let accessibility = null;
         try { accessibility = await this.dependencies.probeLoginControls({ pid: javaRecord.pid, title: config.ui.login_window_title }); }

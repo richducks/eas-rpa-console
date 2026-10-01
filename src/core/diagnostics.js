@@ -199,7 +199,7 @@ function diagnosticEntries(snapshot) {
     'config.json': pretty(snapshot.config),
     'environment.json': pretty(snapshot.environment),
     'recent-logs.json': pretty(snapshot.recent_logs),
-    'README.txt': 'Enterprise Login Hub 诊断包\n\n此文件由应用自动生成。用户名、主机名、凭据字段与账号/客户端内部标识已脱敏或别名化。\n诊断包不包含密码明文。\n'
+    'README.txt': 'EAS Cloud 登录诊断包\n\n此文件由本机登录壳自动生成。用户名、主机名、凭据字段与账号/客户端内部标识已脱敏或别名化。\n诊断包不包含密码明文。\n'
   };
 }
 

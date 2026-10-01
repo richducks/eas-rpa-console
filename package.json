@@ -1,10 +1,10 @@
 {
   "name": "enterprise-login-hub",
-  "version": "0.28.1",
+  "version": "0.30.0",
   "private": true,
-  "description": "Enterprise client automatic login desktop console",
+  "description": "Electron-based EAS RPA desktop workspace with integrated login, diagnostics and client settings",
   "author": {
-    "name": "Enterprise Login Hub Team",
+    "name": "EAS RPA Workspace Team",
     "email": "noreply@localhost"
   },
   "homepage": "https://localhost/enterprise-login-hub",
@@ -16,7 +16,7 @@
     "build:windows": "node scripts/require-host.js win32 && electron-builder --win nsis --x64",
     "build:mac": "node scripts/require-host.js darwin && electron-builder --mac dmg --x64 --arm64",
     "build:web": "node scripts/build-web.js",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/platform/index.js && node --check src/platform/shared.js && node --check src/platform/windows.js && node --check src/platform/linux.js && node --check src/platform/macos.js && node --check src/platform/generic.js && node --check src/core/config.js && node --check src/core/client-registry.js && node --check src/core/client-inspector.js && node --check src/core/credentials.js && node --check src/core/environment.js && node --check src/core/launcher.js && node --check src/core/process-manager.js && node --check src/core/windowing.js && node --check src/core/runner.js && node --check src/core/run-coordinator.js && node --check src/core/diagnostics.js && node --check src/core/user-data-migration.js && node --check src/core/client-settings.js && node --check src/renderer/desktop-api.js && node --check src/renderer/run-state.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/platform/index.js && node --check src/platform/shared.js && node --check src/platform/windows.js && node --check src/platform/linux.js && node --check src/platform/macos.js && node --check src/platform/generic.js && node --check src/core/config.js && node --check src/core/client-registry.js && node --check src/core/client-inspector.js && node --check src/core/credentials.js && node --check src/core/environment.js && node --check src/core/launcher.js && node --check src/core/process-manager.js && node --check src/core/windowing.js && node --check src/core/runner.js && node --check src/core/run-coordinator.js && node --check src/core/diagnostics.js && node --check src/core/user-data-migration.js && node --check src/core/client-settings.js && node --check src/core/eas-connection-settings.js && node --check src/core/desktop-integration.js && node --check src/renderer/desktop-api.js && node --check src/renderer/run-state.js",
     "test": "node --test",
     "acceptance": "node scripts/acceptance-check.js"
   },
@@ -34,8 +34,8 @@
   },
   "build": {
     "appId": "com.enterprise.login.hub",
-    "productName": "Enterprise Login Hub",
-    "artifactName": "Enterprise-Login-Hub-${version}-${arch}.${ext}",
+    "productName": "EAS RPA 工作台",
+    "artifactName": "EAS-RPA-Workbench-${version}-${arch}.${ext}",
     "asar": true,
     "files": [
       "src/**/*",
@@ -61,9 +61,9 @@
         "deb",
         "dir"
       ],
-      "category": "Utility",
+      "category": "Office",
       "icon": "build/icons",
-      "executableName": "enterprise-login-hub",
+      "executableName": "eas-cloud-login",
       "syncDesktopName": true
     },
     "win": {
@@ -71,7 +71,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "Enterprise-Login-Hub-${version}-Setup-${arch}.${ext}"
+      "artifactName": "EAS-RPA-Workbench-${version}-Setup-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -80,12 +80,12 @@
       "createStartMenuShortcut": true
     },
     "appImage": {
-      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.AppImage"
+      "artifactName": "EAS-RPA-Workbench-${version}-${arch}.AppImage"
     },
     "deb": {
-      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.deb",
-      "synopsis": "Enterprise client automatic login control center",
-      "description": "Enterprise client automatic login, credential and environment management tool for Ubuntu."
+      "artifactName": "EAS-RPA-Workbench-${version}-${arch}.deb",
+      "synopsis": "EAS RPA Electron desktop workspace",
+      "description": "Electron desktop workspace for EAS login, diagnostics, client configuration and progressive business UI migration."
     }
   }
 }

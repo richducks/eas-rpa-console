@@ -39,6 +39,7 @@ function createGenericAdapter({ rawPlatform, environment = process.env } = {}) {
       ];
     },
     async findLoginWindow() { return null; },
+    async concealLoginWindow() { return { hidden: false, code: 'WINDOW_HIDE_UNSUPPORTED' }; },
     stopProcess: stopPosixProcess,
     descendants() { return []; }
   };

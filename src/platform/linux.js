@@ -82,6 +82,19 @@ async function findWithAtspi(pid, expectedTitle) {
   } catch { return null; }
 }
 
+async function concealLoginWindow(window, tools = {}) {
+  if (!window?.id) return { hidden: false, code: 'WINDOW_ID_UNAVAILABLE' };
+  if (tools.wmctrl) {
+    try { await execFileAsync('wmctrl', ['-i', '-r', window.id, '-b', 'add,hidden'], { timeout: 2500 }); return { hidden: true, backend: 'wmctrl' }; }
+    catch { /* try xdotool */ }
+  }
+  if (tools.xdotool) {
+    try { await execFileAsync('xdotool', ['windowunmap', window.id], { timeout: 2500 }); return { hidden: true, backend: 'xdotool' }; }
+    catch { /* best effort */ }
+  }
+  return { hidden: false, code: 'WINDOW_HIDE_UNAVAILABLE' };
+}
+
 function createLinuxAdapter({ rawPlatform = 'linux', environment = process.env } = {}) {
   return {
     rawPlatform,
@@ -129,6 +142,7 @@ function createLinuxAdapter({ rawPlatform = 'linux', environment = process.env }
     async probeLoginControls({ pid, title }) {
       return probeAtspiControls(pid, title);
     },
+    async concealLoginWindow(window, tools) { return concealLoginWindow(window, tools); },
     describeCapabilities({ session, tools, launcher }) {
       const windowTools = Boolean(tools.wmctrl || (tools.xwininfo && tools.xprop));
       const accessibility = Boolean(tools.atspi || tools.dogtail);
