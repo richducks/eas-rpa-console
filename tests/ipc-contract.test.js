@@ -5,7 +5,7 @@ const { CHANNELS, validateCall } = require('../src/core/ipc/contract');
 const invalid = (channel, args, pattern) => assert.throws(() => validateCall(channel, args), error => error.code === 'IPC_INVALID_ARGS' && pattern.test(error.message));
 
 test('契约覆盖全部渲染层通道，且每个通道都有效果分级', () => {
-  const expected = ['environment:get', 'environment:probe', 'config:get', 'config:save', 'credentials:check', 'credentials:store', 'credentials:delete', 'app:paths', 'app:launch-mode', 'app:hide-window', 'diagnostics:preview', 'diagnostics:export', 'task:start-foundation', 'task:start-account', 'task:stop', 'datacenters:discover', 'client:inspect', 'eas-settings:get', 'eas-settings:save', 'client:open-settings', 'launcher:pick', 'client-directory:pick'];
+  const expected = ['environment:get', 'environment:probe', 'config:get', 'config:save', 'credentials:check', 'credentials:store', 'credentials:delete', 'credentials:reveal', 'app:paths', 'app:launch-mode', 'app:hide-window', 'diagnostics:preview', 'diagnostics:export', 'task:start-foundation', 'task:start-account', 'task:stop', 'datacenters:discover', 'client:inspect', 'eas-settings:get', 'eas-settings:save', 'client:open-settings', 'launcher:pick', 'client-directory:pick'];
   assert.deepEqual(Object.keys(CHANNELS).sort(), expected.sort());
   for (const spec of Object.values(CHANNELS)) assert.ok(spec.effect, '每个通道必须声明 effect');
   assert.deepEqual([...new Set(Object.values(CHANNELS).map(spec => spec.effect))].sort(), ['credential-store', 'dialog', 'launch-external', 'process-control', 'read', 'window', 'write-client-config', 'write-config']);
@@ -32,6 +32,7 @@ test('可选 clientId 接受 undefined/null，拒绝非字符串与空串', () =
 
 test('必填 id 通道拒绝缺失、数字与对象', () => {
   invalid('credentials:check', [], /accountId/);
+  invalid('credentials:reveal', [], /accountId/);
   invalid('task:start-account', [{ id: 'a' }], /accountId/);
   assert.deepEqual(validateCall('eas-settings:get', ['client-1']), ['client-1']);
 });

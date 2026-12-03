@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { app, BrowserWindow, dialog } = require('electron');
 const { probeEnvironment } = require('../core/environment');
-const { checkCredentialReference, storeCredential, deleteCredential } = require('../core/credentials');
+const { checkCredentialReference, getCredential, storeCredential, deleteCredential } = require('../core/credentials');
 const { discoverDataCenters } = require('../core/datacenter-discovery');
 const { inspectClientDirectory } = require('../core/client-inspector');
 const { launchClientSettings } = require('../core/client-settings');
@@ -118,6 +118,14 @@ function registerIpcHandlers({ handle, context }) {
     if (!account) return { deleted: false, code: 'ACCOUNT_NOT_FOUND' };
     const result = await deleteCredential(account.password_keyring_service, account.password_keyring_key);
     logger.write('INFO', 'CREDENTIAL_DELETE_REQUESTED', { run_id: null, account_id: account.id, stage: 'DELETE_CREDENTIAL', status: result.deleted ? 'COMPLETE' : 'SKIPPED', error_code: result.deleted ? null : result.code });
+    return result;
+  });
+  handle('credentials:reveal', async (_event, accountId) => {
+    const account = configStore.load().accounts.find(item => item.id === accountId);
+    if (!account) return { available: false, code: 'ACCOUNT_NOT_FOUND' };
+    const result = await getCredential(account.password_keyring_service, account.password_keyring_key);
+    // 明文只经 IPC 返回给渲染层在弹窗内短暂显示；日志只记录结果状态，绝不包含密码内容。
+    logger.write(result.available ? 'INFO' : 'ERROR', result.available ? 'CREDENTIAL_REVEALED' : 'CREDENTIAL_REVEAL_FAILED', { run_id: null, account_id: account.id, stage: 'REVEAL_CREDENTIAL', status: result.available ? 'COMPLETE' : 'FAILED', error_code: result.available ? null : result.code });
     return result;
   });
 

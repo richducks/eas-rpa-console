@@ -468,6 +468,9 @@ function openAccountModal(accountId = null) {
   form.elements.dataCenter.value = account?.data_center || selectedDataCenter || dataCenters[0];
   form.elements.username.value = account?.username || '';
   form.elements.password.required = !account;
+  setPasswordVisibility(form.elements.password, false);
+  clearTimeout(revealTimer);
+  $('#reveal-saved-password').hidden = !account;
   $('#account-modal-title').textContent = account ? '编辑账号' : '添加账号';
   const deleteButton = $('#delete-account');
   deleteButton.hidden = !account;
@@ -477,7 +480,10 @@ function openAccountModal(accountId = null) {
 
 function closeAccountModal() {
   $('#account-modal').classList.remove('open'); $('#account-modal').setAttribute('aria-hidden', 'true');
-  $('#account-form').querySelectorAll('input[type="password"]').forEach(input => { input.value = ''; });
+  const passwordInput = $('#account-form').elements.password;
+  setPasswordVisibility(passwordInput, false);
+  clearTimeout(revealTimer);
+  passwordInput.value = '';
 }
 
 async function deleteCurrentAccount() {
@@ -492,6 +498,34 @@ async function deleteCurrentAccount() {
   closeAccountModal(); renderClientManager(); renderCenters(); renderAccounts(); updateReadiness();
   toast(credential.deleted || credential.code === 'CREDENTIAL_MISSING' ? '账号已删除' : '账号已删除；旧密码凭据未能清理');
 }
+
+function setPasswordVisibility(input, visible) {
+  input.type = visible ? 'text' : 'password';
+  const toggle = document.querySelector('[data-password-toggle]');
+  toggle.classList.toggle('is-visible', visible);
+  toggle.title = visible ? '隐藏密码' : '显示密码';
+  toggle.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
+}
+
+let revealTimer = null;
+$('[data-password-toggle]').onclick = () => {
+  const input = $('#account-form').elements.password;
+  setPasswordVisibility(input, input.type === 'password');
+};
+$('#reveal-saved-password').onclick = async () => {
+  const form = $('#account-form');
+  const accountId = String(form.elements.accountId.value || '');
+  if (!accountId) return;
+  // 已存密码仅在弹窗内短暂回显：15 秒后自动切回密文，关闭弹窗会立即清空输入框。
+  const result = await desktop.revealCredential(accountId).catch(() => null);
+  if (!result?.available) return toast(result?.code === 'CREDENTIAL_MISSING' ? '该账号还没有保存密码' : '无法读取已保存的密码');
+  form.elements.password.value = result.password;
+  setPasswordVisibility(form.elements.password, true);
+  form.elements.password.focus();
+  toast('已填入保存的密码，15 秒后自动隐藏');
+  clearTimeout(revealTimer);
+  revealTimer = setTimeout(() => setPasswordVisibility($('#account-form').elements.password, false), 15000);
+};
 
 $('#account-form').onsubmit = async event => {
   event.preventDefault();
@@ -549,6 +583,11 @@ async function stopRun() {
 function handleTaskEvent(event) {
   runTimeline.record(event);
   renderRunTimeline();
+  if (event.captcha) {
+    addLog('WARN', '检测到验证码：请在 EAS 登录窗口手动输入验证码并点击登录，自动化将继续等待结果');
+    toast('检测到验证码，请在 EAS 登录窗口手动输入');
+    return;
+  }
   const label = stageLabels[event.stage] || event.stage; const level = event.status === 'FAILED' ? 'WARN' : event.status === 'SUCCESS' ? 'SUCCESS' : 'INFO';
   const attempt = event.attempt && event.maxAttempts ? ` [${event.attempt}/${event.maxAttempts}]` : '';
   addLog(level, `${label}${attempt}${event.message ? `：${event.message}` : ''}${event.errorCode ? ` (${event.errorCode})` : ''}`);

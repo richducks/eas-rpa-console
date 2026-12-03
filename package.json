@@ -74,7 +74,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "EAS-RPA-Workbench-${version}-Setup-${arch}.${ext}"
+      "artifactName": "Enterprise-Login-Hub-Setup-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -83,10 +83,10 @@
       "createStartMenuShortcut": true
     },
     "appImage": {
-      "artifactName": "EAS-RPA-Workbench-${version}-${arch}.AppImage"
+      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.AppImage"
     },
     "deb": {
-      "artifactName": "EAS-RPA-Workbench-${version}-${arch}.deb",
+      "artifactName": "Enterprise-Login-Hub-${version}-${arch}.deb",
       "synopsis": "EAS RPA Electron desktop workspace",
       "description": "Electron desktop workspace for EAS login, diagnostics, client configuration and progressive business UI migration."
     }

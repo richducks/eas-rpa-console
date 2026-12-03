@@ -126,6 +126,8 @@ class FoundationRunner {
         pid: javaRecord.pid, account, password: credential.password, spec, environment, config,
         helperJar: this.assets.helperJar, agentJar: this.assets.agentJar,
         isCancelled,
+        // 验证码等待提示：不经过状态机（VERIFY_LOGIN 尚未 enter），直接走事件流通知 UI 并写日志。
+        notify: payload => this.event(runId, account.id, 'VERIFY_LOGIN', 'INFO', { message: payload.message, captcha: true }),
         platform: this.platform
       });
       machine.enter('VERIFY_LOGIN', { pid: javaRecord.pid, backend: automation.backend }, config);

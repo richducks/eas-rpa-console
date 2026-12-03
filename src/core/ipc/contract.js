@@ -51,6 +51,7 @@ const CHANNELS = Object.freeze({
     }
   },
   'credentials:delete': { effect: 'credential-store', validate: args => requiredId(args, 'accountId') },
+  'credentials:reveal': { effect: 'read', validate: args => requiredId(args, 'accountId') },
   'app:paths': { effect: 'read', validate: none },
   'app:launch-mode': { effect: 'read', validate: none },
   'app:hide-window': { effect: 'window', validate: none },

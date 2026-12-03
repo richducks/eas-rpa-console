@@ -17,7 +17,7 @@ const TRANSIENT_FORM_ERRORS = new Set([
 ]);
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-async function automateLogin({ pid, account, password, spec, environment, config, helperJar, agentJar, isCancelled, attachHelper = null, wait = sleep, platform = currentPlatform }) {
+async function automateLogin({ pid, account, password, spec, environment, config, helperJar, agentJar, isCancelled, notify = null, attachHelper = null, wait = sleep, platform = currentPlatform }) {
   const runAttach = attachHelper || platform.runTool.bind(platform);
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eas-rpa-login-'));
   const outputPath = path.join(temporaryDirectory, 'result.txt');
@@ -57,6 +57,7 @@ async function automateLogin({ pid, account, password, spec, environment, config
     if (result !== 'SUBMITTED') throw Object.assign(new Error('等待 EAS 登录表单加载超时'), { code: errorCode, details: attachReason ? { reason: attachReason } : undefined });
     const verifyDeadline = Date.now() + config.global.login_timeout_seconds * 1000;
     if (platform.loginVerificationMode === 'agent') {
+      let captchaNotified = false;
       while (Date.now() < verifyDeadline) {
         if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
         try {
@@ -64,12 +65,20 @@ async function automateLogin({ pid, account, password, spec, environment, config
           const verification = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
           if (verification === 'LOGIN_SUCCEEDED') return { backend: 'java-swing-agent' };
           if (verification === 'ERROR:LOGIN_REJECTED') throw Object.assign(new Error('EAS 提示账号或密码错误，请修改密码后重试'), { code: 'LOGIN_REJECTED', permanent: true });
+          // 验证码属于"等待人工"而非失败：首次检测到时通过 notify 通知 UI，之后继续轮询直到用户输完验证码。
+          const captchaPending = verification === 'LOGIN_PENDING_CAPTCHA';
+          if (captchaPending && !captchaNotified) {
+            captchaNotified = true;
+            notify?.({ message: '检测到验证码，请在 EAS 登录窗口手动输入验证码并点击登录，自动化将继续等待结果' });
+          }
         } catch (error) {
           if (error.permanent) throw error;
         }
         await wait(Math.max(500, config.global.poll_interval_seconds * 1000));
       }
-      throw Object.assign(new Error('提交后登录窗口仍未关闭，请检查账号密码或客户端提示'), { code: 'LOGIN_VERIFY_TIMEOUT' });
+      throw Object.assign(new Error(captchaNotified
+        ? '等待登录结果超时：期间检测到验证码，请确认已在 EAS 窗口手动输入验证码并点击登录'
+        : '提交后登录窗口仍未关闭，请检查账号密码或客户端提示'), { code: 'LOGIN_VERIFY_TIMEOUT' });
     }
     while (Date.now() < verifyDeadline) {
       if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });

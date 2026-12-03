@@ -9,6 +9,7 @@
     checkCredential: (...args) => bridge.checkCredential(...args),
     storeCredential: (...args) => bridge.storeCredential(...args),
     deleteCredential: (...args) => bridge.deleteCredential(...args),
+    revealCredential: (...args) => bridge.revealCredential(...args),
     getPaths: (...args) => bridge.getPaths(...args),
     getLaunchMode: (...args) => bridge.getLaunchMode(...args),
     hideWindow: (...args) => bridge.hideWindow(...args),

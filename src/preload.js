@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('easDesktop', {
   checkCredential: (accountId) => ipcRenderer.invoke('credentials:check', accountId),
   storeCredential: (accountId, password) => ipcRenderer.invoke('credentials:store', { accountId, password }),
   deleteCredential: (accountId) => ipcRenderer.invoke('credentials:delete', accountId),
+  revealCredential: (accountId) => ipcRenderer.invoke('credentials:reveal', accountId),
   getPaths: () => ipcRenderer.invoke('app:paths'),
   getLaunchMode: () => ipcRenderer.invoke('app:launch-mode'),
   hideWindow: () => ipcRenderer.invoke('app:hide-window'),

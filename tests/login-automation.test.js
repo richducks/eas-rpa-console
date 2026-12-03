@@ -73,3 +73,32 @@ test('密码不出现在临时文件、命令行或环境变量中，只以密�
     assert.equal(call.args.at(-1).endsWith('control.txt'), false);
   }
 });
+
+test('检测到验证码时通知人工输入并继续等待登录结果', async () => {
+  const password = 'SecretP@ss1';
+  let verifies = 0;
+  const notifications = [];
+  const { attachHelper } = fakeAttachHelper((lines, outputPath) => {
+    if (lines[0] === 'VERIFY_LOGIN') {
+      verifies += 1;
+      fs.writeFileSync(outputPath, verifies < 3 ? 'LOGIN_PENDING_CAPTCHA\n' : 'LOGIN_SUCCEEDED\n');
+      return;
+    }
+    fs.writeFileSync(outputPath, 'SUBMITTED\n');
+  });
+  await automateLogin({ ...baseOptions, password, attachHelper, notify: payload => notifications.push(payload) });
+  assert.equal(notifications.length, 1);
+  assert.match(notifications[0].message, /验证码/);
+});
+
+test('验证码等待超时的错误提示区分验证码场景', async () => {
+  const password = 'SecretP@ss1';
+  const { attachHelper } = fakeAttachHelper((lines, outputPath) => {
+    if (lines[0] === 'VERIFY_LOGIN') { fs.writeFileSync(outputPath, 'LOGIN_PENDING_CAPTCHA\n'); return; }
+    fs.writeFileSync(outputPath, 'SUBMITTED\n');
+  });
+  await assert.rejects(
+    automateLogin({ ...baseOptions, password, attachHelper, notify: () => {} }),
+    error => error.code === 'LOGIN_VERIFY_TIMEOUT' && /验证码/.test(error.message)
+  );
+});

@@ -179,19 +179,22 @@ public final class DataCenterAgent {
     private static void verifyLogin(List<String> lines) {
         String outputPath = decode(lines.get(1));
         try {
-            // 判定顺序：① 可见文本含错误提示 → 拒绝；② 任一显示中的窗口仍带可见密码框 → 进行中；③ 否则登录表单已消失 → 成功。
+            // 判定顺序：① 可见文本含错误提示 → 拒绝；② 任一显示中的窗口仍带可见密码框 → 进行中（表单带验证码控件 → LOGIN_PENDING_CAPTCHA，提示人工介入）；③ 否则登录表单已消失 → 成功。
             // "登录中"状态下客户端常禁用登录按钮甚至密码框，因此不能以按钮可用与否判定成功，只看表单是否仍在。
             boolean passwordFieldVisible = false;
+            boolean captchaVisible = false;
             StringBuilder visibleText = new StringBuilder();
             for (Window window : Window.getWindows()) if (window.isShowing()) {
-                passwordFieldVisible |= hasVisiblePasswordField(window);
+                boolean hasPassword = hasVisiblePasswordField(window);
+                passwordFieldVisible |= hasPassword;
+                if (hasPassword && showsCaptchaPrompt(window)) captchaVisible = true;
                 collectText(window, visibleText);
             }
             String text = visibleText.toString();
             if (text.contains("密码错误") || text.contains("密码不正确") || text.contains("用户名或密码") || text.contains("登录失败") || text.contains("认证失败")) {
                 writeError(outputPath, "LOGIN_REJECTED");
             } else if (passwordFieldVisible) {
-                writeLine(outputPath, "LOGIN_PENDING");
+                writeLine(outputPath, captchaVisible ? "LOGIN_PENDING_CAPTCHA" : "LOGIN_PENDING");
             } else {
                 writeLine(outputPath, "LOGIN_SUCCEEDED");
             }
@@ -203,6 +206,21 @@ public final class DataCenterAgent {
         if (!component.isVisible()) return false;
         if (component instanceof JPasswordField) return true;
         if (component instanceof Container) for (Component child : ((Container) component).getComponents()) if (hasVisiblePasswordField(child)) return true;
+        return false;
+    }
+
+    /** 验证码检测：登录窗内出现"验证码"标签或以 验证码/captcha/verifycode 命名的输入框时，提示用户人工输入。 */
+    private static boolean showsCaptchaPrompt(Component component) {
+        if (!component.isVisible()) return false;
+        if (component instanceof JLabel) {
+            String text = ((JLabel) component).getText();
+            if (text != null && text.toLowerCase().contains("验证码")) return true;
+        }
+        if (component instanceof JTextField && !(component instanceof JPasswordField)) {
+            String semantic = semanticName((JTextField) component);
+            if (semantic.contains("验证码") || semantic.contains("captcha") || semantic.contains("verifycode")) return true;
+        }
+        if (component instanceof Container) for (Component child : ((Container) component).getComponents()) if (showsCaptchaPrompt(child)) return true;
         return false;
     }
 
