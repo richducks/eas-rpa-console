@@ -49,7 +49,11 @@ assert.ok(html.includes('应用中心'), '登录后必须存在 Electron 应用�
 assert.equal(packageJson.build.productName, 'EAS RPA 工作台', '桌面应用显示名必须使用 EAS RPA 工作台');
 assert.ok(packageJson.build.artifactName.startsWith('EAS-RPA-Workbench-'), '发布包文件名必须使用 EAS RPA Workbench 名称');
 for (const required of ['manual-datacenter', 'delete-account', 'client-modal', 'client-editor-modal', 'delete-client']) assert.ok(html.includes(required), `失败/维护路径缺少一致的界面入口：${required}`);
-const renderer = read('src/renderer/app.js');
+// S2-11 起渲染层按职责拆成多个 classic script（共享全局作用域），这里拼接业务层脚本做断言；
+// desktop-api/run-state/web-bridge 属于服务边界与状态模型，由下方各自的断言覆盖。
+const rendererLayerFiles = fs.readdirSync(path.join(root, 'src/renderer'))
+  .filter(name => name.endsWith('.js') && !['desktop-api.js', 'run-state.js', 'web-bridge.js'].includes(name));
+const renderer = rendererLayerFiles.map(name => read(`src/renderer/${name}`)).join('\n');
 assert.equal(renderer.includes('window.prompt('), false, '主流程不得回退到浏览器原生 prompt');
 assert.ok(renderer.includes('await checkCredentials();'), '批量登录前必须预检查凭据，避免任务启动后才发现缺密码');
 assert.ok(renderer.includes('client_id: selectedClientId'), '新增账号必须显式绑定当前客户端');
