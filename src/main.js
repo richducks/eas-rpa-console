@@ -334,8 +334,8 @@ app.whenReady().then(() => {
   handle('eas-settings:save', (_event, request) => {
     const client = configStore.load().clients.find(item => item.id === request?.clientId);
     try {
-      const result = writeEasConnectionSettings(client, request?.values || {});
-      logger.write('INFO', 'EAS_CONNECTION_SETTINGS_SAVED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'COMPLETE', client_id: request?.clientId, changed: result.changed });
+      const result = writeEasConnectionSettings(client, request?.values || {}, { dryRun: request?.dryRun === true });
+      if (!result.preview) logger.write('INFO', 'EAS_CONNECTION_SETTINGS_SAVED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'COMPLETE', client_id: request?.clientId, changed: result.changed, change_count: result.changes.length });
       return { ok: true, ...result };
     } catch (error) {
       logger.write('ERROR', 'EAS_CONNECTION_SETTINGS_FAILED', { run_id: null, account_id: null, stage: 'CONFIGURE_CLIENT', status: 'FAILED', client_id: request?.clientId, error_code: error.code || 'EAS_SETTINGS_SAVE_FAILED' });

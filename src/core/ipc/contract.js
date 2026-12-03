@@ -83,7 +83,8 @@ const CHANNELS = Object.freeze({
     effect: 'write-client-config',
     validate: ([request]) => {
       requirePlainObject(request, 'request');
-      return [{ clientId: requireId(request.clientId, 'clientId'), values: requirePlainObject(request.values, 'values') }];
+      // dryRun=true 只做差异预览，不落盘；其余未知字段一律不透传。
+      return [{ clientId: requireId(request.clientId, 'clientId'), values: requirePlainObject(request.values, 'values'), ...(request.dryRun === true ? { dryRun: true } : {}) }];
     }
   },
   'client:open-settings': { effect: 'launch-external', validate: args => requiredId(args, 'clientId') },

@@ -27,9 +27,11 @@ function literals(files, regex, group = 1) {
   return found;
 }
 
-test('src 中出现的全部 code / errorCode 字面量都已登记', () => {
+test('src 中出现的全部 code / errorCode 字面量与 failure(msg, CODE) 二参调用都已登记', () => {
   const files = sourceFiles().filter(file => !file.endsWith('status-model.js'));
   const found = literals(files, /\b(?:code|errorCode)\s*:\s*'([A-Z][A-Z0-9_]+)'/g);
+  const twoArg = literals(files, /\(\s*['"`][^'"`]*['"`]\s*,\s*['"]([A-Z][A-Z0-9_]+)['"]\s*\)/g);
+  for (const [code, where] of twoArg) found.set(code, [...(found.get(code) || []), ...where]);
   const unknown = [...found.keys()].filter(code => !model.isKnownCode(code));
   assert.deepEqual(unknown, [], `未登记的结果码：${unknown.map(code => `${code}@${found.get(code).join(',')}`).join('; ')}`);
   for (const code of model.AGENT_ERROR_CODES) assert.equal(model.isRetryableCode(code), true, `${code} 为 Agent 回写的可重试码`);
