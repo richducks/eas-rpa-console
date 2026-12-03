@@ -35,6 +35,7 @@ async function automateLogin({ pid, account, password, spec, environment, config
     const classPath = [helperJar, path.join(javaHome, 'lib', 'tools.jar')].join(platform.classPathDelimiter);
     const deadline = Date.now() + config.global.startup_timeout_seconds * 1000;
     let errorCode = 'LOGIN_AUTOMATION_FAILED';
+    let attachReason = null;
     while (Date.now() < deadline) {
       if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
       try {
@@ -45,12 +46,15 @@ async function automateLogin({ pid, account, password, spec, environment, config
         if (!TRANSIENT_FORM_ERRORS.has(errorCode)) throw Object.assign(new Error('EAS 登录表单填写失败'), { code: errorCode, permanent: true });
       } catch (error) {
         if (error.permanent) throw error;
-        errorCode = error.code || 'LOGIN_AGENT_ATTACH_FAILED';
+        // AttachHelper 异常退出时 execFile 的 error.code 是数值退出码，不能当错误码用；
+        // 统一归为附着失败并保留工具 stderr 的首行（Attach 失败 / 版本不兼容原因）供排障。
+        errorCode = typeof error.code === 'string' && error.code ? error.code : 'LOGIN_AGENT_ATTACH_FAILED';
+        attachReason = describeToolFailure(error);
       }
       await wait(Math.max(250, config.global.poll_interval_seconds * 1000));
     }
     const result = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
-    if (result !== 'SUBMITTED') throw Object.assign(new Error('等待 EAS 登录表单加载超时'), { code: errorCode });
+    if (result !== 'SUBMITTED') throw Object.assign(new Error('等待 EAS 登录表单加载超时'), { code: errorCode, details: attachReason ? { reason: attachReason } : undefined });
     const verifyDeadline = Date.now() + config.global.login_timeout_seconds * 1000;
     if (platform.loginVerificationMode === 'agent') {
       while (Date.now() < verifyDeadline) {
@@ -77,6 +81,13 @@ async function automateLogin({ pid, account, password, spec, environment, config
   } finally {
     fs.rmSync(temporaryDirectory, { recursive: true, force: true });
   }
+}
+
+/** 从 runTool 的拒绝对象里取最有信息量的一行：优先 stderr 首行（AttachHelper 异常 cause），其次 stdout，最后 message。 */
+function describeToolFailure(error) {
+  const firstLine = text => String(text || '').split('\n').map(line => line.trim()).find(Boolean) || '';
+  const reason = firstLine(error.stderr).replace(/^Exception in thread "[^"]*" /, '') || firstLine(error.stdout) || String(error.message || error).trim();
+  return reason.slice(0, 300);
 }
 
 module.exports = { automateLogin, TRANSIENT_FORM_ERRORS };

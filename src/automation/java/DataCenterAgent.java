@@ -179,25 +179,31 @@ public final class DataCenterAgent {
     private static void verifyLogin(List<String> lines) {
         String outputPath = decode(lines.get(1));
         try {
-            JPasswordField passwordField = null;
-            boolean loginButtonVisible = false;
+            // 判定顺序：① 可见文本含错误提示 → 拒绝；② 任一显示中的窗口仍带可见密码框 → 进行中；③ 否则登录表单已消失 → 成功。
+            // "登录中"状态下客户端常禁用登录按钮甚至密码框，因此不能以按钮可用与否判定成功，只看表单是否仍在。
+            boolean passwordFieldVisible = false;
             StringBuilder visibleText = new StringBuilder();
             for (Window window : Window.getWindows()) if (window.isShowing()) {
-                passwordField = findPassword(window, passwordField);
-                List<AbstractButton> buttons = new ArrayList<AbstractButton>();
-                collectLogin(window, new ArrayList<JComboBox<?>>(), new ArrayList<JTextField>(), buttons);
-                for (AbstractButton button : buttons) if (button.isEnabled() && button.getText() != null && button.getText().contains("登录")) loginButtonVisible = true;
+                passwordFieldVisible |= hasVisiblePasswordField(window);
                 collectText(window, visibleText);
             }
             String text = visibleText.toString();
             if (text.contains("密码错误") || text.contains("密码不正确") || text.contains("用户名或密码") || text.contains("登录失败") || text.contains("认证失败")) {
                 writeError(outputPath, "LOGIN_REJECTED");
-            } else if (passwordField != null && passwordField.isVisible() && loginButtonVisible) {
+            } else if (passwordFieldVisible) {
                 writeLine(outputPath, "LOGIN_PENDING");
             } else {
                 writeLine(outputPath, "LOGIN_SUCCEEDED");
             }
         } catch (Exception error) { writeError(outputPath, error.getClass().getSimpleName()); }
+    }
+
+    /** 校验用：只要密码框可见即视为表单仍在，不要求可用（填表路径用 findPassword，需可用）。 */
+    private static boolean hasVisiblePasswordField(Component component) {
+        if (!component.isVisible()) return false;
+        if (component instanceof JPasswordField) return true;
+        if (component instanceof Container) for (Component child : ((Container) component).getComponents()) if (hasVisiblePasswordField(child)) return true;
+        return false;
     }
 
     private static void collect(Component component, List<JComboBox<?>> combos) {

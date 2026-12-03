@@ -30,8 +30,8 @@ Node 主进程 ──spawn──▶ AttachHelper JVM ──attach API──▶ �
 | 结果码 | 含义 | Node 侧处理 |
 |---|---|---|
 | `SUBMITTED` | 已点击登录按钮 | 进入 VERIFY 轮询 |
-| `LOGIN_SUCCEEDED` | 登录窗口已消失 | 成功返回 |
-| `LOGIN_PENDING` | 登录表单仍可见 | 继续轮询 |
+| `LOGIN_SUCCEEDED` | 所有显示中的窗口都没有可见的密码框（登录表单已关闭或隐藏） | 成功返回 |
+| `LOGIN_PENDING` | 某个显示中的窗口仍带可见密码框（"登录中"状态下按钮/密码框可能被禁用，不以此判定） | 继续轮询 |
 | `ERROR:LOGIN_REJECTED` | 界面出现密码错误类提示 | 永久失败，提示用户修改密码 |
 | `ERROR:DATACENTER_NOT_FOUND` / `COMBO_NOT_FOUND` / `USERNAME_FIELD_NOT_FOUND` / `PASSWORD_FIELD_NOT_FOUND` / `LOGIN_BUTTON_NOT_FOUND` | 表单尚未就绪或结构不符 | 瞬态错误，在启动超时内重试 |
 | `ERROR:DATACENTER_VERIFY_FAILED` / `USERNAME_VERIFY_FAILED` | 写入后读回不一致 | 永久失败 |
@@ -81,7 +81,7 @@ AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明�
 
 - 单元测试：`tests/control-transport.test.js`（往返、密文不含明文/Base64、篡改/错密钥失败、0600 权限）、`tests/login-automation.test.js`（密码不出现在临时文件/命令行/环境变量）。
 - 端到端：哑目标 JVM + 真实 AttachHelper attach：v2 LOGIN/VERIFY 正确回写、密文文件在 attach 后已删除、v1 兼容路径可用、错误密钥非零退出、输出无密码。
-- 未验证：JDK 1.8 目标 JVM（本机无 JDK 8）、Windows/macOS 实机、真实 EAS 窗口。
+- 未验证：JDK 1.8 目标 JVM（本机无 JDK 8）、Windows/macOS 实机、真实 EAS 窗口（B 类，待授权）。
 
 ## 8. 协议治理（S2-13）
 
@@ -136,3 +136,33 @@ AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明�
 ### 8.5 变更流程
 
 修改协议（版本、前缀、指令集、结果码、超时语义）必须同一提交内完成：更新 `control-transport.js` 常量 → 更新 `AttachHelper.java` / `DataCenterAgent.java` → 重建 `build/java/*.jar` → 更新本文档 → 更新 `tests/agent-protocol.test.js`（跨语言一致性）与 `tests/control-transport.test.js`、`tests/login-automation.test.js` → 跑端到端 harness。
+
+## 9. 真实 GUI JVM 集成测试（S3-02 阶段 A，2026-12-03）
+
+`tests/swing-agent-integration.test.js` 用仓库内已构建的 `attach-helper.jar` / `datacenter-agent.jar` 附着到一个真实 JVM——模拟 EAS 登录窗口 `src/automation/mock/MockEasLogin.java`（纯 Swing，行为与客户端一致：数据中心下拉框、用户名/密码框、"登录"按钮、点击后约 1 秒"登录中"、密码正确则关闭登录窗口并打开主控台、密码错误则显示"用户名或密码错误"并保留表单）。期望密码只经环境变量 `EASRPA_MOCK_PASSWORD` 进入目标 JVM，状态文件只记录用户名、数据中心与是否匹配。
+
+前置条件（缺任一项整组跳过并给出原因）：Linux、`Xvfb`、带 GUI 库的 JDK（存在 `lib/libawt_xawt.so` 与 `bin/javac`；本机系统 OpenJDK 11 为 headless，测试会自动选用 `prototype/java-agent/build/jdk11`，或用 `EASRPA_TEST_JAVA_HOME` 指定）。
+
+覆盖并已通过（6 项，约 8 秒）：
+
+1. v1 明文协议枚举下拉框，得到 `EAS88 开发 / EAS90 测试 / EAS 生产`；
+2. `xwininfo` + `xprop` 按标题找到登录窗口并经 `_NET_WM_PID` 确认归属目标 PID（AWT 窗口会设置 `_NET_WM_PID`，无 WM 的 Xvfb 下亦可）；
+3. 错误密码：目标 JVM 显示"用户名或密码错误" → `ERROR:LOGIN_REJECTED` → Node 判为永久失败；
+4. 正确密码：`LOGIN` → `SUBMITTED`，`VERIFY_LOGIN` 至少一次 `LOGIN_PENDING` 后 `LOGIN_SUCCEEDED`；
+5. 登录成功后原 PID 的登录窗口已不存在，仅剩主控台窗口（Linux 默认的窗口关闭判定在真实 AWT 窗口上成立）；
+6. Attach 失败（目标 PID 不存在）：每次附着立即失败，在启动超时内重试，最终 `LOGIN_AGENT_ATTACH_FAILED` 且 `details.reason` 保留 AttachHelper 给出的原因。
+
+本轮由集成测试暴露并修复的问题：
+
+- Agent 旧 `VERIFY_LOGIN` 把"登录按钮可用"当作进行中的必要条件，客户端在"登录中"期间禁用按钮时会被误判为 `LOGIN_SUCCEEDED`（模拟窗口点击后 0 ms 即"成功"，主界面尚未出现）。现只看是否存在可见密码框。
+- `login-automation.js` 把 AttachHelper 非零退出的 `error.code`（execFile 的数值退出码）当成错误码向外抛，实际会抛出 `code: 1`；现归为 `LOGIN_AGENT_ATTACH_FAILED` 并记录原因首行。
+
+Attach 失败与不兼容原因记录（本机实测，JDK 11 → JDK 11）：
+
+| 场景 | AttachHelper stderr 首行 | 耗时 | 备注 |
+|---|---|---|---|
+| 目标 PID 不存在 | `java.io.IOException: 没有那个进程` | 立即 | 消息随 JVM locale 本地化，勿按文本匹配 |
+| 目标是普通进程（非 JVM） | `AttachNotSupportedException: Unable to open socket file: target process doesn't respond within 10500ms or HotSpot VM not loaded` | ≈10.5 s/次 | 附着会向目标发 `SIGQUIT`，非 JVM 进程可能被终止；超时预算须按此估算 |
+| 目标 JVM 读不到 `java.security` | `InternalError: Error loading java.security file` | — | 目标进程处于 C/POSIX locale 时出现；子进程环境白名单必须保留 `LANG`/`LC_ALL`（现有白名单已含） |
+
+仍未验证：JDK 1.8 目标 JVM、Windows/macOS 实机、真实 EAS 客户端（S3-02 阶段 B，B 类授权后执行）。
