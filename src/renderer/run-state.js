@@ -3,6 +3,7 @@
     VALIDATE_CONFIG: ['检查配置', '准备'],
     VALIDATE_CREDENTIAL: ['检查密码', '准备'],
     DISCOVER_ENV: ['检查环境', '准备'],
+    RESOLVE_CLIENT: ['解析客户端', '准备'],
     START_CLIENT: ['启动 EAS', '启动'],
     WAIT_PROCESS: ['等待客户端', '启动'],
     WAIT_LOGIN_WINDOW: ['等待登录窗口', '启动'],

@@ -10,7 +10,7 @@ const STAGE_STATUS = Object.freeze({ RUNNING: 'RUNNING', COMPLETE: 'COMPLETE', S
 
 // 阶段名。kind=run 为自动登录流水线阶段（runner.js）；kind=operation 为配置/诊断/凭据等运维操作（main.js 日志 stage）。
 const STAGES = Object.freeze(Object.fromEntries([
-  ...['VALIDATE_CONFIG', 'VALIDATE_CREDENTIAL', 'DISCOVER_ENV', 'START_CLIENT', 'WAIT_PROCESS', 'WAIT_LOGIN_WINDOW', 'CONCEAL_LOGIN_WINDOW', 'PROBE_LOGIN_CONTROLS', 'SELECT_DATACENTER', 'SET_USERNAME', 'SET_PASSWORD', 'SUBMIT_LOGIN', 'VERIFY_LOGIN'].map(name => [name, 'run']),
+  ...['VALIDATE_CONFIG', 'VALIDATE_CREDENTIAL', 'DISCOVER_ENV', 'RESOLVE_CLIENT', 'START_CLIENT', 'WAIT_PROCESS', 'WAIT_LOGIN_WINDOW', 'CONCEAL_LOGIN_WINDOW', 'PROBE_LOGIN_CONTROLS', 'SELECT_DATACENTER', 'SET_USERNAME', 'SET_PASSWORD', 'SUBMIT_LOGIN', 'VERIFY_LOGIN'].map(name => [name, 'run']),
   ...['SUCCESS', 'FAILED', 'STOPPED'].map(name => [name, 'run-terminal']),
   ...['CONFIGURE', 'CONFIGURE_CLIENT', 'DISCOVER_DATACENTERS', 'STORE_CREDENTIAL', 'DELETE_CREDENTIAL', 'DIAGNOSTICS', 'IPC', 'STOP'].map(name => [name, 'operation']),
   // 同名阶段既出现在登录流水线也出现在运维日志。
@@ -60,6 +60,8 @@ const CODE_TABLE = Object.freeze({
   DATACENTER_VERIFY_FAILED: ['automation', { agent: true }], USERNAME_VERIFY_FAILED: ['automation', { agent: true }],
   CAPABILITY_LEVEL_INVALID: ['platform'], PLATFORM_PORT_CONTRACT_VIOLATION: ['platform'],
   IPC_UNTRUSTED_SENDER: ['validation'], IPC_INVALID_ARGS: ['validation'], IPC_UNKNOWN_CHANNEL: ['validation'],
+  // 登录状态机收到非法迁移（跳阶段、终态后再进入）：属于程序缺陷，不是可重试的运行故障。
+  INVALID_STATE_TRANSITION: ['internal'],
   UNEXPECTED_ERROR: ['internal'],
   OPERATION_COMPLETED: ['result'],
   // automation backend 契约（backend-contract.js）的操作级错误码；其 retryable 为单次操作语义，不参与 RunCoordinator 的运行级重试。

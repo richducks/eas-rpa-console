@@ -21,8 +21,14 @@ test('状态机使用账号绑定的客户端完成登录', async () => {
   }});
   const result = await runner.run(config);
   assert.equal(result.status, 'SUCCESS'); assert.equal(probedClientId, 'c1');
-  assert.deepEqual(events.map(e => e.stage), ['VALIDATE_CONFIG','VALIDATE_CREDENTIAL','DISCOVER_ENV','START_CLIENT','WAIT_PROCESS','WAIT_LOGIN_WINDOW','CONCEAL_LOGIN_WINDOW','SELECT_DATACENTER','SET_USERNAME','SET_PASSWORD','SUBMIT_LOGIN','VERIFY_LOGIN','SUCCESS']);
+  assert.deepEqual(events.map(e => e.stage), ['VALIDATE_CONFIG','VALIDATE_CREDENTIAL','DISCOVER_ENV','RESOLVE_CLIENT','START_CLIENT','WAIT_PROCESS','WAIT_LOGIN_WINDOW','CONCEAL_LOGIN_WINDOW','SELECT_DATACENTER','SET_USERNAME','SET_PASSWORD','SUBMIT_LOGIN','VERIFY_LOGIN','SUCCESS']);
   assert.equal(events.every(event => event.attempt === 1 && event.maxAttempts === 1), true);
+  // 终态事件携带逐阶段时间线（S3-09 可观测性），每个阶段都有起止时间与分组。
+  const timeline = result.stageTimeline;
+  assert.deepEqual(timeline.map(entry => entry.stage + ':' + entry.status), ['VALIDATE_CONFIG:COMPLETE','VALIDATE_CREDENTIAL:COMPLETE','DISCOVER_ENV:COMPLETE','RESOLVE_CLIENT:COMPLETE','START_CLIENT:COMPLETE','WAIT_PROCESS:COMPLETE','WAIT_LOGIN_WINDOW:COMPLETE','CONCEAL_LOGIN_WINDOW:COMPLETE','SELECT_DATACENTER:COMPLETE','SET_USERNAME:COMPLETE','SET_PASSWORD:COMPLETE','SUBMIT_LOGIN:COMPLETE','VERIFY_LOGIN:COMPLETE']);
+  assert.equal(timeline.every(entry => Number.isFinite(entry.durationMs) && entry.durationMs >= 0 && typeof entry.phase === 'string'), true);
+  assert.equal(events.find(event => event.stage === 'START_CLIENT').launch && typeof events.find(event => event.stage === 'START_CLIENT').launch, 'object');
+  assert.equal(JSON.stringify(events).includes('not-a-real-password'), false, '事件负载不得携带凭据或配置');
   assert.equal(runner.stop().stopped, true);
 });
 
