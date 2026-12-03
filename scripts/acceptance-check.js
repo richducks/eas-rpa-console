@@ -32,8 +32,12 @@ assert.equal('launcher' in DEFAULT_CONFIG, false, '启动配置必须属于客�
 for (const deadField of ['screenshot_on_failure', 'max_instances']) assert.equal(deadField in DEFAULT_CONFIG.global, false, `默认配置不得继续暴露未实现字段：${deadField}`);
 
 const coreSource = fs.readdirSync(path.join(root, 'src/core')).filter(name => name.endsWith('.js')).map(name => read(`src/core/${name}`)).join('\n');
-for (const forbidden of ['powershell.exe', 'taskkill.exe', 'secret-tool', '/proc/', 'loginctl', 'wmctrl', 'xwininfo', 'xprop', 'Atspi']) {
-  assert.equal(coreSource.includes(forbidden), false, `核心层不得包含平台实现：${forbidden}`);
+// 工具名允许作为探测结果键/解释文案出现（S1 引入 ports 后 core 只读取 evidence，与 check:boundary R3 一致），
+// 禁止的是作为命令或参数被调用（如 spawn('wmctrl', ...)）；精确规则以 npm run check:boundary 为准。
+const forbiddenInCore = ['powershell.exe', 'taskkill.exe', '/proc/', /(secret-tool|loginctl|wmctrl|xwininfo|xprop)['"]\s*,/];
+for (const forbidden of forbiddenInCore) {
+  const present = forbidden instanceof RegExp ? forbidden.test(coreSource) : coreSource.includes(forbidden);
+  assert.equal(present, false, `核心层不得包含平台实现：${forbidden instanceof RegExp ? forbidden.source : forbidden}`);
 }
 
 const html = read('src/renderer/index.html');
@@ -79,11 +83,12 @@ assert.ok(css.includes('.side-drawer'), '诊断与配置必须内置为工作台
 assert.equal(css.includes('min-width:680px'), false, '窗口不得使用固定 680px 最小页面宽度制造横向滚动');
 assert.ok(css.includes('@media(max-width:980px)'), '工作台必须具备窄窗口响应式断点');
 
-const mainProcess = read('src/main.js');
+// 主进程层 = 组合根 src/main.js + src/main/ 下模块（S2-09 拆分后处理器与窗口逻辑不再位于 main.js）。
+const mainProcess = ['src/main.js', ...fs.readdirSync(path.join(root, 'src/main')).filter(name => name.endsWith('.js')).sort().map(name => `src/main/${name}`)].map(read).join('\n');
 assert.ok(mainProcess.includes('const MIN_WINDOW_WIDTH = 420;'), '桌面窗口必须保留可用的最小宽度');
 assert.ok(mainProcess.includes('EAS_RPA_SCREENSHOT_WIDTH'), '响应式布局必须支持固定尺寸截图回归');
-assert.ok(mainProcess.includes("ipcMain.handle('client:inspect'"), '客户端路径与版本探测必须由桌面主进程提供明确边界');
-assert.ok(mainProcess.includes("icon: path.join(__dirname, '..', 'build', 'icons', '512x512.png')"), '桌面窗口必须使用统一应用图标');
+assert.ok(mainProcess.includes("handle('client:inspect'"), '客户端路径与版本探测必须由桌面主进程提供明确边界');
+assert.ok(mainProcess.includes("'build', 'icons', '512x512.png'"), '桌面窗口必须使用统一应用图标');
 assert.equal(packageJson.build.linux.icon, 'build/icons', 'Linux 桌面包必须使用标准尺寸图标目录');
 assert.equal(packageJson.build.win.icon, 'build/icon.png', 'Windows 安装包必须使用统一的中性应用图标');
 assert.ok(packageJson.build.files.includes('build/icon.png'), '运行时必须保留中性应用图标');

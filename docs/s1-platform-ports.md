@@ -31,13 +31,13 @@
 
 | 规则 | 禁止内容 | 依据 |
 |---|---|---|
-| R1 | `process.platform` | 平台判断只允许出现在 `src/platform` 适配器与 `src/main.js` 组合根 |
+| R1 | `process.platform` | 平台判断只允许出现在 `src/platform` 适配器与 `src/main.js` 组合根（`src/main/` 各模块同样不得直接读取，由 `tests/main-structure.test.js` 校验） |
 | R2 | `require('child_process')` | 进程操作必须走 process-lifecycle 端口 |
 | R3 | 凭据 API 调用：`require/import keytar`、`keytar.get/set/deletePassword`、`secret-tool` 命令串、`ProtectedData`、`System.Security`、`SecItemCopyMatching` | 凭据后端实现只允许在 `src/platform`；`password_keyring_*` 字段名、后端标识与解释文案（如 `'keytar'`、`DPAPI`）不受限 |
 | R4 | 系统路径：`/opt/`、`/usr/`、`/Applications/`、`C:\\` 等 | 平台默认路径只在适配器中定义 |
-| R5 | `require('electron')` | 核心业务不得依赖桌面 API；桌面 API 属于 `src/main.js`/`src/preload.js`/renderer UI 层 |
+| R5 | `require('electron')` | 核心业务不得依赖桌面 API；桌面 API 属于 `src/main.js`、`src/main/`、`src/preload.js`、renderer UI 层 |
 
-扫描范围不含 `src/renderer`、`src/preload.js`、`src/main.js`：renderer 是桌面 UI 层（Electron API 是其本职），main 是组合根（负责选择适配器，允许 `process.platform`）。
+扫描范围不含 `src/renderer`、`src/preload.js`、`src/main.js`、`src/main/`：renderer 是桌面 UI 层（Electron API 是其本职），main 是组合根（负责选择适配器，允许 `process.platform`）。
 
 ## 3. PlatformCapabilities（S1-04）
 

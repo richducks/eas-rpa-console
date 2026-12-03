@@ -63,7 +63,7 @@ renderer ──invoke(channel, …args)──▶ preload(白名单桥) ──▶
 ## 5. 新增通道的步骤
 
 1. 在 `contract.js` 的 `CHANNELS` 增加条目（effect + validate）；
-2. 在 `main.js` 用 `handle('<channel>', handler)` 注册；
+2. 在 `src/main/ipc-handlers.js` 用 `handle('<channel>', handler)` 注册（S2-09 起主进程按窗口/启动/IPC/依赖组装/生命周期拆在 `src/main/`，`main.js` 只做组合；新增通道时 `tests/main-structure.test.js` 会校验契约与注册一一对应）；
 3. 在 `preload.js` 暴露具名方法（不要暴露通用的 `invoke`）；
 4. 在 `tests/ipc-contract.test.js` 的通道清单中断言存在，并补充参数用例；
 5. 更新本文第 2 节。
@@ -72,5 +72,6 @@ renderer ──invoke(channel, …args)──▶ preload(白名单桥) ──▶
 
 - 单元：契约 10 项、来源策略/注册器 6 项、加固 3 项通过。
 - 真实 Electron harness（加载 `src/main.js`，在渲染页执行探针）：可信调用 4 项放行；6 种非法参数在触达 handler 前被拒；子框架拿不到 `easDesktop`（preload 仅在主框架运行）；`window.open` 返回 `null`、外站导航被阻止、窗口数保持 1；日志记录 6 条 `IPC_REJECTED`，不含任何参数值。
+  - 更正（2026-12-03，S2-09 复核 harness）：同源子框架内 `easDesktop` 可见且调用放行（bridge 代理在主框架隔离世界执行，`senderFrame` 归为主框架），上条“子框架拿不到 bridge”不成立；来源策略的主框架拦截仍由单元测试覆盖。渲染层不创建子框架且 CSP `default-src 'self'` 禁止外站框架，残余风险低；建议 S3 为入口页追加 `frame-ancestors 'none'; child-src 'none'`。
 - 本机限制：开发版 Electron 的 `chrome-sandbox` 未配置 setuid，且用户命名空间沙箱不可用，harness 以 `--no-sandbox` 运行（仅测试环境）；打包版由 electron-builder 安装 setuid helper，未验证。
 - 未验证：Windows/macOS 实机。
