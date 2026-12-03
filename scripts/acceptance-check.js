@@ -41,13 +41,13 @@ for (const forbidden of forbiddenInCore) {
 }
 
 const html = read('src/renderer/index.html');
-for (const required of ['direct-login-form', 'shell-data-center', 'shell-username', 'shell-password', 'workbench-view', 'workspace-home-page', 'workspace-apps-page', 'workspace-tasks-page', 'diagnostic-drawer', 'settings-drawer', 'eas-update-server', 'eas-server']) assert.ok(html.includes(required), `Electron 工作台缺少：${required}`);
+// 前端恢复为“EAS 自动登录中心”（0.28）台账布局：页签导航 + 数据中心/账号双栏 + 设置/凭据弹窗。
+for (const required of ['app-shell', 'main-nav', 'dashboard-page', 'environment-page', 'logs-page', 'settings-page', 'setup-card', 'datacenter-list', 'account-list', 'theme-button']) assert.ok(html.includes(required), `EAS 自动登录中心界面缺少：${required}`);
 for (const forbidden of ['Keyring 凭据', '自动化能力矩阵', '企业登录中心']) assert.equal(html.includes(forbidden), false, `主界面不应继续暴露旧实现术语：${forbidden}`);
-assert.ok(html.includes('<title>EAS RPA 工作台</title>'), '窗口标题必须使用 EAS RPA 工作台');
-assert.ok(html.includes('EAS RPA'), '登录页必须使用 RPA 工作台视觉身份');
-assert.ok(html.includes('应用中心'), '登录后必须存在 Electron 应用中心');
-assert.equal(packageJson.build.productName, 'EAS RPA 工作台', '桌面应用显示名必须使用 EAS RPA 工作台');
-assert.ok(packageJson.build.artifactName.startsWith('EAS-RPA-Workbench-'), '发布包文件名必须使用 EAS RPA Workbench 名称');
+assert.ok(html.includes('<title>EAS 自动登录</title>'), '窗口标题必须使用 EAS 自动登录');
+assert.equal(html.includes('auth-view'), false, '不得回带登录外壳/工作台双视图结构');
+assert.equal(packageJson.build.productName, 'Enterprise Login Hub', '桌面应用显示名必须沿用 EAS 自动登录中心安装身份');
+assert.ok(packageJson.build.artifactName.startsWith('Enterprise-Login-Hub-'), '发布包文件名必须沿用 Enterprise Login Hub 命名');
 for (const required of ['manual-datacenter', 'delete-account', 'client-modal', 'client-editor-modal', 'delete-client']) assert.ok(html.includes(required), `失败/维护路径缺少一致的界面入口：${required}`);
 // S2-11 起渲染层按职责拆成多个 classic script（共享全局作用域），这里拼接业务层脚本做断言；
 // desktop-api/run-state/web-bridge 属于服务边界与状态模型，由下方各自的断言覆盖。
@@ -80,12 +80,12 @@ assert.ok(discoverySource.includes("account.client_id === client.id"), '数据�
 
 const css = read('src/renderer/styles.css');
 assert.equal((css.match(/:root\{/g) || []).length, 1, '视觉变量必须只有一套根定义，避免主题层叠互相覆盖');
-assert.ok(css.includes('.auth-view'), '登录界面必须是 Electron RPA 风格独立视图');
-assert.ok(css.includes('.workbench-view'), '登录后必须保留 Electron 工作台视图');
-assert.ok(css.includes('.workbench-sidebar'), '工作台必须提供统一侧边导航');
-assert.ok(css.includes('.side-drawer'), '诊断与配置必须内置为工作台抽屉');
+assert.ok(css.includes('.app-shell'), '主界面必须沿用 EAS 自动登录中心外壳布局');
+assert.ok(css.includes('.center-item') && css.includes('.account-row'), '登录页必须保留数据中心/账号台账双栏');
+assert.ok(css.includes('.setup-card'), '三步设置引导卡片必须保留');
+assert.ok(css.includes('body.dark'), '必须保留明暗主题切换能力');
 assert.equal(css.includes('min-width:680px'), false, '窗口不得使用固定 680px 最小页面宽度制造横向滚动');
-assert.ok(css.includes('@media(max-width:980px)'), '工作台必须具备窄窗口响应式断点');
+assert.ok(css.includes('@media(max-width:900px)'), '界面必须具备窄窗口响应式断点');
 
 // 主进程层 = 组合根 src/main.js + src/main/ 下模块（S2-09 拆分后处理器与窗口逻辑不再位于 main.js）。
 const mainProcess = ['src/main.js', ...fs.readdirSync(path.join(root, 'src/main')).filter(name => name.endsWith('.js')).sort().map(name => `src/main/${name}`)].map(read).join('\n');
@@ -126,5 +126,5 @@ assert.ok(manager.includes('stopRun(runId)'), '失败恢复必须支持按 runId
 console.log(`acceptance: PASS v${packageJson.version}`);
 console.log('architecture: host-OS boundary PASS');
 console.log('failure recovery: bounded retry + run cleanup PASS');
-console.log('product shell: Electron login + persistent workbench PASS');
-console.log('visual system: RPA desktop workspace PASS');
+console.log('product shell: EAS auto-login center (ledger layout) PASS');
+console.log('visual system: dark/light themable ledger dashboard PASS');

@@ -11,17 +11,6 @@ function attachScreenshotHarness(win) {
     }
     const screenshotPage = process.env.EAS_RPA_SCREENSHOT_PAGE;
     if (['environment', 'logs', 'settings'].includes(screenshotPage)) await win.webContents.executeJavaScript(`goTo('${screenshotPage}')`);
-    if (['workbench', 'home', 'apps', 'tasks'].includes(screenshotPage)) {
-      await win.webContents.executeJavaScript(`(() => {
-        showWorkbenchDemo();
-        const auth = document.getElementById('auth-view');
-        const workbench = document.getElementById('workbench-view');
-        if (auth) { auth.hidden = true; auth.style.display = 'none'; }
-        if (workbench) { workbench.hidden = false; workbench.style.display = 'grid'; }
-        return { authHidden: auth?.hidden, workbenchHidden: workbench?.hidden };
-      })()`);
-      if (screenshotPage !== 'workbench') await win.webContents.executeJavaScript(`showWorkspacePage('${screenshotPage}')`);
-    }
     if (screenshotPage === 'environment') await win.webContents.executeJavaScript('probeEnvironment()');
     const screenshotModal = process.env.EAS_RPA_SCREENSHOT_MODAL;
     if (screenshotModal === 'clients') await win.webContents.executeJavaScript('openClientManager()');
@@ -35,10 +24,7 @@ function attachScreenshotHarness(win) {
         scrollWidth: document.documentElement.scrollWidth,
         scrollHeight: document.documentElement.scrollHeight,
         bodyScrollWidth: document.body.scrollWidth,
-        authVisible: !document.getElementById('auth-view')?.hidden,
-        workbenchVisible: !document.getElementById('workbench-view')?.hidden,
-        workbenchColumns: document.querySelector('.workbench-view') ? getComputedStyle(document.querySelector('.workbench-view')).gridTemplateColumns : null,
-        background: getComputedStyle(document.querySelector('.rpa-root')).backgroundColor
+        background: getComputedStyle(document.querySelector('.app-shell')).backgroundColor
       })`);
       fs.writeFileSync(process.env.EAS_RPA_LAYOUT_REPORT, JSON.stringify(layout, null, 2));
     }

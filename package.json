@@ -1,6 +1,6 @@
 {
   "name": "enterprise-login-hub",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "description": "Electron-based EAS RPA desktop workspace with integrated login, diagnostics and client settings",
   "author": {
@@ -37,8 +37,8 @@
   },
   "build": {
     "appId": "com.enterprise.login.hub",
-    "productName": "EAS RPA 工作台",
-    "artifactName": "EAS-RPA-Workbench-${version}-${arch}.${ext}",
+    "productName": "Enterprise Login Hub",
+    "artifactName": "Enterprise-Login-Hub-${version}-${arch}.${ext}",
     "asar": true,
     "files": [
       "src/**/*",

@@ -4,117 +4,131 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
-  <title>EAS RPA 工作台</title>
+  <title>EAS 自动登录</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="rpa-root">
-    <section class="auth-view" id="auth-view">
-      <div class="auth-brand-panel">
-        <div class="rpa-logo">ER</div>
-        <div class="auth-brand-copy"><strong>EAS RPA</strong><span>Desktop Workspace</span></div>
-        <div class="auth-hero">
-          <span class="eyebrow">ENTERPRISE AUTOMATION</span>
-          <h1>把复杂的 EAS<br/>变成一个工作台</h1>
-          <p>登录、检测、客户端配置和后续业务入口统一由 Electron 承载。原生 EAS 只保留为底层业务会话。</p>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand"><span class="brand-mark">EA</span><div><strong>EAS 自动登录</strong><small>一次配置，直接登录</small></div></div>
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-item active" data-page="dashboard">登录</button>
+        <button class="nav-item" data-page="environment">诊断</button>
+        <button class="nav-item" data-page="logs">日志</button>
+      </nav>
+      <div class="header-actions">
+        <span class="app-status" id="app-status"><i></i><span>正在检查</span></span>
+        <button class="icon-button" id="theme-button" aria-label="切换明暗主题" title="切换主题">◐</button>
+        <button class="icon-button" id="settings-button" aria-label="打开设置" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="page active" id="dashboard-page">
+        <div class="page-head">
+          <div><h1>登录 EAS</h1><p>选择数据中心和账号，然后开始。其他细节由程序处理。</p></div>
+          <button class="primary-button" id="run-button" disabled>登录已启用账号</button>
         </div>
-        <div class="auth-feature-list">
-          <div><i>01</i><span><b>统一登录</b><small>数据中心、账号、密码集中管理</small></span></div>
-          <div><i>02</i><span><b>运行检测</b><small>启动器、窗口、凭据与自动化状态</small></span></div>
-          <div><i>03</i><span><b>Electron 工作台</b><small>登录成功后不再退出当前应用</small></span></div>
+
+        <section class="client-bar card" id="client-bar">
+          <div class="client-current"><span>当前客户端</span><strong id="active-client-label">尚未添加</strong><small id="active-client-meta">保存常用 EAS 客户端后可快速切换</small></div>
+          <div class="client-bar-actions"><select id="client-select" aria-label="选择 EAS 客户端"><option value="">尚未添加客户端</option></select><button class="secondary-button" id="manage-clients">管理客户端</button></div>
+        </section>
+
+        <section class="setup-card" id="setup-card">
+          <div class="setup-copy"><span class="eyebrow">首次使用</span><h2>3 步完成设置</h2><p id="setup-summary">先指定 EAS 客户端，再读取数据中心并添加账号。</p></div>
+          <div class="setup-steps">
+            <button class="setup-step" id="setup-client"><span class="step-index">1</span><span><strong>EAS 客户端</strong><small id="setup-client-state">尚未添加</small></span><em>添加</em></button>
+            <button class="setup-step" id="setup-centers"><span class="step-index">2</span><span><strong>数据中心</strong><small id="setup-centers-state">等待客户端</small></span><em>读取</em></button>
+            <button class="setup-step" id="setup-account"><span class="step-index">3</span><span><strong>登录账号</strong><small id="setup-account-state">尚未添加</small></span><em>添加</em></button>
+          </div>
+        </section>
+
+        <div class="workspace">
+          <aside class="center-panel card">
+            <div class="card-head"><div><h2>数据中心</h2><p id="datacenter-source">尚未读取</p></div><div class="head-links"><button class="text-button" id="manual-datacenter">手动添加</button><button class="text-button" id="refresh-datacenters">刷新</button></div></div>
+            <div id="datacenter-list" class="center-list"></div>
+            <button class="quiet-button full" id="choose-client-directory">管理 EAS 客户端</button>
+          </aside>
+
+          <section class="accounts-panel card">
+            <div class="card-head account-head">
+              <div><h2 id="account-title">账号</h2><p id="account-subtitle">选择一个数据中心</p></div>
+              <button class="secondary-button" id="add-account">＋ 添加账号</button>
+            </div>
+            <div id="account-list" class="account-list"></div>
+          </section>
         </div>
-      </div>
-      <div class="auth-form-panel">
-        <div class="auth-top-actions"><button id="diagnostic-toggle" class="ghost-icon" type="button">检测</button><button id="settings-button" class="ghost-icon" type="button">设置</button></div>
-        <form class="login-card" id="direct-login-form" autocomplete="on">
-          <div class="login-head"><span class="login-icon">→</span><div><h2>登录 EAS</h2><p id="shell-client-state">正在检查 EAS 客户端…</p></div></div>
-          <label>数据中心<div class="field-with-action"><select id="shell-data-center" required><option value="">正在读取…</option></select><button id="shell-refresh" type="button">刷新</button></div></label>
-          <label>用户名<input id="shell-username" list="shell-account-list" autocomplete="username" required placeholder="请输入 EAS 用户名" /></label>
-          <label>密码<input id="shell-password" type="password" autocomplete="current-password" placeholder="已保存密码可留空" /></label>
-          <datalist id="shell-account-list"></datalist>
-          <button id="shell-login" class="login-primary" type="submit">进入工作台</button>
-          <div class="login-foot"><button id="shell-reset" type="button">清空</button><span><b id="login-health-dot"></b><em id="shell-version">EAS</em></span><button id="shell-manage-client" type="button">客户端管理</button></div>
-        </form>
-      </div>
-    </section>
+      </section>
 
-    <section class="workbench-view" id="workbench-view" hidden>
-      <aside class="workbench-sidebar">
-        <div class="side-brand"><div class="rpa-logo small">ER</div><div><strong>EAS RPA</strong><small>工作台</small></div></div>
-        <nav class="side-nav">
-          <button class="active" data-workspace-page="home"><span>⌂</span>首页</button>
-          <button data-workspace-page="apps"><span>▦</span>应用中心</button>
-          <button data-workspace-page="tasks"><span>▶</span>自动化任务</button>
-          <button id="workspace-diagnostic"><span>◎</span>运行诊断</button>
-          <button id="workspace-settings"><span>⚙</span>客户端设置</button>
-        </nav>
-        <div class="side-session"><span class="status-dot"></span><div><strong>会话运行中</strong><small id="workspace-client">EAS 客户端</small></div></div>
-      </aside>
+      <section class="page" id="environment-page">
+        <div class="page-head"><div><h1>运行诊断</h1><p>先看环境，再看最近一次登录走到了哪一步。需要协助时可直接导出脱敏诊断包。</p></div><div class="page-actions"><button class="quiet-button" id="export-diagnostics">导出诊断包</button><button class="secondary-button" id="probe-button">重新检查</button></div></div>
+        <div class="diagnostic-summary card" id="diagnostic-summary"><strong>正在检查运行环境…</strong><p>不会修改 EAS 配置。</p></div>
+        <div class="diagnostic-grid" id="environment-grid"></div>
+        <section class="card run-timeline-card"><div class="card-head"><div><h2>最近一次登录</h2><p id="run-timeline-summary">还没有运行记录。开始一次登录后，这里会显示实际执行阶段。</p></div></div><div id="run-timeline" class="run-timeline"><div class="timeline-empty">暂无运行阶段</div></div></section>
+        <section class="card diagnostic-capabilities"><div class="card-head"><div><h2>能力检查</h2><p>绿色表示已具备，黄色表示登录时可能受限。</p></div></div><div id="capability-list"></div></section>
+        <div class="diagnostic-privacy"><strong>诊断包不会包含密码。</strong><span id="diagnostic-export-state">账号、主机名和凭据字段会自动脱敏，内部账号/客户端标识会别名化。</span></div>
+      </section>
 
-      <div class="workbench-main">
-        <header class="workbench-header">
-          <div><span class="breadcrumb">EAS RPA / <b id="workspace-page-title">首页</b></span></div>
-          <div class="workbench-user"><div class="session-chip"><span></span><b id="workspace-datacenter">数据中心</b></div><div class="user-avatar" id="workspace-avatar">U</div><div><strong id="workspace-user">用户</strong><small>已登录</small></div></div>
-        </header>
+      <section class="page" id="logs-page">
+        <div class="page-head"><div><h1>运行日志</h1><p>只保留诊断所需信息，密码不会写入日志。</p></div><button class="quiet-button" id="clear-logs">清空当前视图</button></div>
+        <section class="card log-card"><div class="log-head"><span><i class="live-dot"></i> 本次会话</span><small>敏感字段自动脱敏</small></div><div class="terminal" id="terminal"></div></section>
+      </section>
 
-        <main class="workbench-content">
-          <section class="workspace-page active" id="workspace-home-page">
-            <div class="welcome-row"><div><span class="eyebrow">WORKSPACE</span><h1>工作台</h1><p>Electron 负责统一交互，EAS 会话在后台保持连接。</p></div><div class="workspace-health"><span></span><div><small>当前会话</small><strong>运行正常</strong></div></div></div>
-            <div class="metric-grid">
-              <article><span>客户端</span><strong id="home-client-version">EAS</strong><small id="home-client-name">当前客户端</small></article>
-              <article><span>数据中心</span><strong id="home-center">-</strong><small>当前登录上下文</small></article>
-              <article><span>自动化</span><strong>在线</strong><small>窗口检测与 Swing Agent</small></article>
-              <article><span>凭据</span><strong>安全</strong><small>系统凭据存储</small></article>
-            </div>
-            <section class="workspace-card quick-card"><div class="section-heading"><div><h2>常用应用</h2><p>第一阶段先搭建 Electron 业务工作台结构，真实单据接口逐模块接入。</p></div><button data-workspace-page="apps" class="link-button">查看全部</button></div><div class="quick-app-grid" id="home-quick-apps"></div></section>
-            <div class="home-two-column">
-              <section class="workspace-card"><div class="section-heading"><div><h2>会话状态</h2><p>当前 Electron 与 EAS 后台会话</p></div></div><div class="session-detail-list"><div><span>登录用户</span><b id="session-user">-</b></div><div><span>数据中心</span><b id="session-center">-</b></div><div><span>客户端</span><b id="session-client">-</b></div><div><span>状态</span><b class="success-text">已连接</b></div></div></section>
-              <section class="workspace-card"><div class="section-heading"><div><h2>最近执行</h2><p>本次登录自动化阶段</p></div></div><div class="mini-timeline" id="workspace-timeline"><div class="empty-mini">登录完成后显示最近运行阶段</div></div></section>
-            </div>
-          </section>
-
-          <section class="workspace-page" id="workspace-apps-page">
-            <div class="page-title-row"><div><span class="eyebrow">APPLICATIONS</span><h1>应用中心</h1><p>这里是 Electron 业务页面的承载层，不再复制原生 EAS 菜单样式。</p></div></div>
-            <div class="app-module-grid" id="app-module-grid"></div>
-            <div class="migration-note"><strong>当前阶段</strong><p>登录、配置、诊断已经 Electron 化；业务单据页面正在按模块迁移。未接入模块不会伪装成已可用功能。</p></div>
-          </section>
-
-          <section class="workspace-page" id="workspace-tasks-page">
-            <div class="page-title-row"><div><span class="eyebrow">AUTOMATION</span><h1>自动化任务</h1><p>把原来“RPA 控制台”的能力留在工作台里，而不是隐藏掉。</p></div></div>
-            <section class="workspace-card task-console"><div class="task-console-head"><div><h2>当前会话</h2><p id="run-timeline-summary">暂无运行记录</p></div><button id="export-diagnostics" class="soft-button">导出诊断</button></div><div id="run-timeline" class="run-timeline"><div class="timeline-empty">暂无运行阶段</div></div></section>
-            <section class="workspace-card log-card"><div class="log-head"><span><i class="live-dot"></i> 运行日志</span><button class="text-button" id="clear-logs">清空</button></div><div class="terminal" id="terminal"></div></section>
-          </section>
-        </main>
-      </div>
-    </section>
-
-    <aside class="side-drawer" id="diagnostic-drawer" aria-hidden="true">
-      <div class="drawer-head"><div><h2>运行诊断</h2><p>客户端、桌面会话与自动化能力。</p></div><button type="button" class="drawer-close" data-close-drawer>×</button></div>
-      <div class="drawer-actions"><button class="secondary-button" id="probe-button">重新检查</button></div>
-      <div class="diagnostic-summary card" id="diagnostic-summary"><strong>正在检查运行环境…</strong><p>不会修改 EAS 配置。</p></div>
-      <div class="diagnostic-grid" id="environment-grid"></div>
-      <section class="card diagnostic-capabilities"><div class="card-head"><div><h2>能力检查</h2><p>绿色表示可用。</p></div></div><div id="capability-list"></div></section>
-      <div class="diagnostic-privacy"><strong>诊断包不包含密码。</strong><span id="diagnostic-export-state">账号和主机信息会自动脱敏。</span></div>
-    </aside>
-
-    <aside class="side-drawer" id="settings-drawer" aria-hidden="true">
-      <div class="drawer-head"><div><h2>客户端设置</h2><p>把 EASCloudSetting 的主要配置项内置在工作台。</p></div><button type="button" class="drawer-close" data-close-drawer>×</button></div>
-      <section class="drawer-section"><h3>客户端</h3><label class="drawer-field">当前客户端<select id="client-select"><option value="">尚未添加客户端</option></select></label><div class="settings-client-summary"><strong id="settings-client-count">0 个客户端</strong><small id="settings-active-client">尚未选择</small></div><button class="secondary-button settings-manage-button" id="settings-manage-clients" type="button">管理客户端</button></section>
-      <form id="eas-settings-form" class="drawer-section"><div class="section-title"><h3>连接配置</h3><small id="eas-settings-path"></small></div><label class="drawer-field">更新服务器<input id="eas-update-server" placeholder="主机:端口" /></label><label class="drawer-field">EAS 服务器<input id="eas-server" placeholder="tcp://主机:端口" /></label><div class="drawer-grid"><label class="drawer-field">初始内存 MB<input id="eas-initial-heap" type="number" min="16" /></label><label class="drawer-field">最大内存 MB<input id="eas-max-heap" type="number" min="16" /></label></div><div class="toggle-grid"><label><input id="eas-ondemand-update" type="checkbox" />按需更新</label><label><input id="eas-enable-cdn" type="checkbox" />启用 CDN</label><label><input id="eas-preheat-client" type="checkbox" />客户端预热</label><label><input id="eas-https-update" type="checkbox" />HTTPS 更新</label></div><button class="primary-button full-button" type="submit">保存 EAS 配置</button></form>
-      <section class="drawer-section advanced-section"><h3>登录容错</h3><div class="drawer-grid"><label class="drawer-field">启动超时<input id="startup-timeout" type="number" min="10" /></label><label class="drawer-field">登录超时<input id="login-timeout" type="number" min="10" /></label><label class="drawer-field">重试次数<input id="retry-count" type="number" min="0" max="3" /></label><label class="drawer-field">检查间隔<input id="poll-interval" type="number" min="0.1" step="0.1" /></label></div><label class="toggle-line"><input id="continue-on-error" type="checkbox" />单个账号失败后继续</label><button class="secondary-button full-button" id="save-settings" type="button">保存登录设置</button></section>
-    </aside>
-
-    <div class="compatibility-hooks" aria-hidden="true">
-      <span class="app-status" id="app-status"><i></i><span>正在检查</span></span><strong id="active-client-label"></strong><small id="active-client-meta"></small><button id="manage-clients"></button><button id="open-client-settings"></button><button id="run-button"></button><section id="setup-card"><button id="setup-client"><em></em></button><span id="setup-client-state"></span><button id="setup-centers"></button><span id="setup-centers-state"></span><button id="setup-account"></button><span id="setup-account-state"></span><span id="setup-summary"></span></section><button id="manual-datacenter"></button><button id="refresh-datacenters"></button><button id="choose-client-directory"></button><div id="datacenter-list"></div><span id="datacenter-source"></span><button id="add-account"></button><div id="account-list"></div><span id="account-title"></span><span id="account-subtitle"></span>
-    </div>
+      <section class="page" id="settings-page">
+        <div class="page-head"><div><h1>设置</h1><p>常用操作不需要改这里。客户端版本和路径统一在“客户端管理”中维护。</p></div><button class="primary-button" id="save-settings">保存</button></div>
+        <div class="settings-grid">
+          <section class="card form-card"><h2>客户端管理</h2><p class="form-help">可同时保存多个 EAS 版本与安装目录。账号和数据中心会绑定到各自客户端，不会串用。</p><div class="settings-client-summary"><strong id="settings-client-count">0 个客户端</strong><small id="settings-active-client">尚未选择</small></div><button class="secondary-button settings-manage-button" id="settings-manage-clients">管理客户端</button></section>
+          <section class="card form-card"><h2>失败处理</h2><div class="field-grid"><label>启动超时（秒）<input id="startup-timeout" type="number" min="10" /></label><label>登录超时（秒）<input id="login-timeout" type="number" min="10" /></label><label>瞬时失败重试<input id="retry-count" type="number" min="0" max="3" /></label><label>检查间隔（秒）<input id="poll-interval" type="number" min="0.1" step="0.1" /></label></div><label class="switch-row"><span><strong>单个账号失败后继续</strong><small>批量登录不会被一个账号阻断</small></span><input id="continue-on-error" type="checkbox" /><i></i></label></section>
+        </div>
+      </section>
+    </main>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="modal-backdrop" id="client-modal" aria-hidden="true"><section class="modal client-manager-modal" role="dialog" aria-modal="true" aria-labelledby="client-manager-title"><div class="modal-head"><div><h2 id="client-manager-title">EAS 客户端</h2><p>保存多个版本和安装目录。</p></div><button type="button" class="client-modal-close modal-close">×</button></div><div class="client-manager-list" id="client-manager-list"></div><div class="client-manager-footer"><button type="button" class="secondary-button" id="add-client">＋ 添加客户端</button><button type="button" class="quiet-button client-modal-close">完成</button></div></section></div>
-  <div class="modal-backdrop" id="client-editor-modal" aria-hidden="true"><form class="modal client-editor-modal" id="client-form"><div class="modal-head"><div><h2 id="client-editor-title">添加客户端</h2><p>选择 EAS 根目录、client 目录或 bin 目录。</p></div><button type="button" class="client-editor-close modal-close">×</button></div><input type="hidden" name="clientId" /><label>备注<input name="remark" required maxlength="60" /></label><label>客户端目录<div class="input-action"><input name="clientDirectory" /><button type="button" id="browse-client-editor">选择</button></div></label><div class="client-inspection" id="client-inspection"><strong>等待选择目录</strong><small>识别不到具体版本时仍可按兼容模式使用。</small></div><details class="advanced-client"><summary>高级启动方式</summary><label>启动器文件<div class="input-action"><input name="desktopFile" /><button type="button" id="browse-client-launcher">选择</button></div></label></details><div class="modal-actions"><button type="button" class="danger-button" id="delete-client" hidden>删除客户端</button><button type="button" class="quiet-button client-editor-close">取消</button><button class="primary-button" type="submit">保存客户端</button></div></form></div>
-  <div class="modal-backdrop" id="account-modal" aria-hidden="true"><form class="modal" id="account-form"><div class="modal-head"><div><h2 id="account-modal-title">添加账号</h2><p>密码只交给系统安全存储。</p></div><button type="button" class="modal-close">×</button></div><input type="hidden" name="accountId" /><label>数据中心<select name="dataCenter" id="account-data-center" required></select></label><label>用户名<input name="username" autocomplete="username" required /></label><label>密码<input name="password" type="password" autocomplete="new-password" /></label><div class="modal-actions"><button type="button" class="danger-button" id="delete-account" hidden>删除账号</button><button type="button" class="quiet-button modal-close">取消</button><button class="primary-button" type="submit">保存</button></div></form></div>
-  <div class="modal-backdrop" id="datacenter-modal" aria-hidden="true"><form class="modal compact-modal" id="datacenter-form"><div class="modal-head"><div><h2>手动添加数据中心</h2><p>仅在客户端无法自动读取时使用。</p></div><button type="button" class="datacenter-modal-close modal-close">×</button></div><label>数据中心名称<input name="name" required /></label><div class="modal-actions"><button type="button" class="quiet-button datacenter-modal-close">取消</button><button class="primary-button" type="submit">添加</button></div></form></div>
 
-  <script src="web-bridge.js"></script><script src="desktop-api.js"></script><script src="run-state.js"></script><script src="state.js"></script><script src="dom.js"></script><script src="workbench.js"></script><script src="login-view.js"></script><script src="config-store.js"></script><script src="clients.js"></script><script src="datacenters.js"></script><script src="accounts.js"></script><script src="login-run.js"></script><script src="diagnostics.js"></script><script src="navigation.js"></script><script src="app.js"></script>
+  <div class="modal-backdrop" id="client-modal" aria-hidden="true">
+    <section class="modal client-manager-modal" role="dialog" aria-modal="true" aria-labelledby="client-manager-title">
+      <div class="modal-head"><div><h2 id="client-manager-title">EAS 客户端</h2><p>保存多个版本和安装目录，登录前只需切换当前客户端。</p></div><button type="button" class="client-modal-close modal-close" aria-label="关闭">×</button></div>
+      <div class="client-manager-list" id="client-manager-list"></div>
+      <div class="client-manager-footer"><button type="button" class="secondary-button" id="add-client">＋ 添加客户端</button><button type="button" class="quiet-button client-modal-close">完成</button></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="client-editor-modal" aria-hidden="true">
+    <form class="modal client-editor-modal" id="client-form">
+      <div class="modal-head"><div><h2 id="client-editor-title">添加客户端</h2><p>选择 EAS 根目录、client 目录或 bin 目录。版本会自动识别。</p></div><button type="button" class="client-editor-close modal-close" aria-label="关闭">×</button></div>
+      <input type="hidden" name="clientId" />
+      <label>备注<input name="remark" required maxlength="60" placeholder="例如：生产 8.8 / 测试 9.0" /></label>
+      <label>客户端目录<div class="input-action"><input name="clientDirectory" placeholder="选择 EAS 客户端目录" /><button type="button" id="browse-client-editor">选择</button></div></label>
+      <div class="client-inspection" id="client-inspection"><strong>等待选择目录</strong><small>识别不到具体版本时仍可按 EAS 兼容模式使用。</small></div>
+      <details class="advanced-client"><summary>高级启动方式</summary><label>启动器文件<div class="input-action"><input name="desktopFile" placeholder="可选：Desktop / bat / sh" /><button type="button" id="browse-client-launcher">选择</button></div></label></details>
+      <div class="modal-actions"><button type="button" class="danger-button" id="delete-client" hidden>删除客户端</button><button type="button" class="quiet-button client-editor-close">取消</button><button class="primary-button" type="submit">保存客户端</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="account-modal" aria-hidden="true">
+    <form class="modal" id="account-form">
+      <div class="modal-head"><div><h2 id="account-modal-title">添加账号</h2><p>密码只交给系统安全存储，不写入配置文件。</p></div><button type="button" class="modal-close" aria-label="关闭">×</button></div>
+      <input type="hidden" name="accountId" />
+      <label>数据中心<select name="dataCenter" id="account-data-center" required></select></label>
+      <label>用户名<input name="username" autocomplete="username" required placeholder="EAS 登录用户名" /></label>
+      <label>密码<input name="password" type="password" autocomplete="new-password" placeholder="新增时必填；编辑时留空不修改" /></label>
+      <div class="modal-actions"><button type="button" class="danger-button" id="delete-account" hidden>删除账号</button><button type="button" class="quiet-button modal-close">取消</button><button class="primary-button" type="submit">保存</button></div>
+    </form>
+  </div>
+
+  <div class="modal-backdrop" id="datacenter-modal" aria-hidden="true">
+    <form class="modal compact-modal" id="datacenter-form">
+      <div class="modal-head"><div><h2>手动添加数据中心</h2><p>仅在客户端无法自动读取时使用。</p></div><button type="button" class="datacenter-modal-close modal-close" aria-label="关闭">×</button></div>
+      <label>数据中心名称<input name="name" required placeholder="例如：生产中心" /></label>
+      <div class="modal-actions"><button type="button" class="quiet-button datacenter-modal-close">取消</button><button class="primary-button" type="submit">添加</button></div>
+    </form>
+  </div>
+
+  <script src="web-bridge.js"></script>
+  <script src="desktop-api.js"></script>
+  <script src="run-state.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
