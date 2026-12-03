@@ -56,7 +56,7 @@ AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明�
 - 磁盘上任何时刻都没有密码或其 Base64；进程崩溃残留的只有无效密文。
 - 密钥错误或密文被篡改时 GCM 校验失败，AttachHelper 以非零退出，**不会**回退到 v1。
 - 同用户进程仍可通过 `/proc/<pid>/environ` 或进程内存读取密钥/明文——这与读取 Node 主进程内存属于同一信任边界，不在本协议防护范围内。
-- AttachHelper 仍继承主进程环境，保证各平台 java 可执行文件所需系统变量不缺失；EAS 客户端子进程的环境变量白名单见 S2-06。
+- AttachHelper 只继承白名单系统变量 + `EAS_CONTROL_KEY`（S2-06），保证各平台 java 可执行文件所需系统变量不缺失且不携带主进程无关秘密。
 
 ## 5. 超时、重试与取消
 
@@ -82,3 +82,57 @@ AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明�
 - 单元测试：`tests/control-transport.test.js`（往返、密文不含明文/Base64、篡改/错密钥失败、0600 权限）、`tests/login-automation.test.js`（密码不出现在临时文件/命令行/环境变量）。
 - 端到端：哑目标 JVM + 真实 AttachHelper attach：v2 LOGIN/VERIFY 正确回写、密文文件在 attach 后已删除、v1 兼容路径可用、错误密钥非零退出、输出无密码。
 - 未验证：JDK 1.8 目标 JVM（本机无 JDK 8）、Windows/macOS 实机、真实 EAS 窗口。
+
+## 8. 协议治理（S2-13）
+
+### 8.1 版本与协商
+
+| 项 | 值 | 定义处 |
+|---|---|---|
+| 协议版本 | `PROTOCOL_VERSION = 2` | `src/automation/control-transport.js` |
+| 内联载荷前缀 | `v2:`（Node `INLINE_PAYLOAD_PREFIX` ≡ Java `AttachHelper.INLINE_PAYLOAD_PREFIX` ≡ `DataCenterAgent` 判定字面量） | 两端各自定义，由测试强制一致 |
+| 密钥环境变量 | `EAS_CONTROL_KEY` | `control-transport.js` / `AttachHelper.java` |
+| 指令行编码 | 每行 UTF-8 → Base64；多行以 `\n` 连接 | 两端 |
+
+协商规则：Node 不做运行时握手，而是按**指令是否含凭据**选择版本——`LOGIN` / `VERIFY_LOGIN` 必走 v2（生成一次性密钥）；数据中心发现等无凭据指令走 v1。Agent 以 `v2:` 前缀自识别载荷类型，因此同一 Agent 可同时服务两种版本。
+
+兼容矩阵：
+
+| Node ＼ Agent | 旧 Agent（不识别 `v2:`） | 新 Agent（识别 `v2:`） |
+|---|---|---|
+| 旧 Node（只发 v1） | 可用（明文文件） | 可用（v1 兼容路径） |
+| 新 Node（凭据指令走 v2） | **不可用**（`v2:` 载荷被当作路径） | 可用 |
+
+升级顺序：先升级 Agent jar，再升级 Node；两端 jar 必须同时重建（见 §6）。
+
+### 8.2 消息格式
+
+| 方向 | 载体 | 格式 |
+|---|---|---|
+| Node → AttachHelper | 命令行 | `java -cp <helperJar> easrpa.AttachHelper <pid> <agentJar> <controlPath>`；密钥只经环境变量 |
+| Node → AttachHelper | 控制文件 | v1：明文指令行；v2：`[12B IV][密文][16B tag]`（0600） |
+| AttachHelper → Agent | `loadAgent` 参数 | v1：控制文件路径；v2：`v2:` + 明文指令行（仅在内存） |
+| Agent → Node | 结果文件 | 单行状态：`SUBMITTED` / `LOGIN_SUCCEEDED` / `LOGIN_PENDING` / `ERROR:<CODE>`；发现指令输出多行 Base64 项文本或 `ERROR:COMBO_NOT_FOUND` |
+
+指令行格式见 §2。所有字符串均为 UTF-8，再 Base64；Java 侧用 `UTF-8` 解码。
+
+### 8.3 超时与取消
+
+| 环节 | 超时来源 | 超时后行为 |
+|---|---|---|
+| AttachHelper 子进程 | `runTool({ timeoutMs: 15000 })` | 只结束该子进程（Node `execFile` 超时），记 `LOGIN_AGENT_ATTACH_FAILED` 或对应 `*_TIMEOUT` |
+| Agent 在目标 JVM 内执行 | `SwingUtilities.invokeAndWait` 无内部超时 | 由上一行的子进程超时兜底；Agent 写回 `ERROR:<异常类名>` |
+| 等待表单就绪 / 登录完成 | `global.startup_timeout_seconds` / `login_timeout_seconds` | 抛 `LOGIN_AUTOMATION_FAILED`（最后一次错误码）/ `LOGIN_VERIFY_TIMEOUT` |
+| 取消 | Node 每轮询前检查 `isCancelled()` | 抛 `TASK_CANCELLED`，`finally` 清理临时目录；Agent 无取消原语，单次 attach 为原子操作 |
+
+### 8.4 错误码登记
+
+| 来源 | 规则 | 登记 |
+|---|---|---|
+| Agent 回写（`ERROR:` 后的标识） | 必须是 `src/core/status-model.js` 中 `agent: true` 的码，或 §3 列出的异常类名透传；`tests/agent-protocol.test.js` 强制 agent 码集合与 Agent 源码一致 | `DATACENTER_NOT_FOUND` `COMBO_NOT_FOUND` `USERNAME_FIELD_NOT_FOUND` `PASSWORD_FIELD_NOT_FOUND` `LOGIN_BUTTON_NOT_FOUND`（瞬态、可重试）；`LOGIN_REJECTED` `DATACENTER_VERIFY_FAILED` `USERNAME_VERIFY_FAILED`（永久，不重试） |
+| Node 侧生成 | 必须在 status-model 登记 | `TASK_CANCELLED` `LOGIN_AGENT_ATTACH_FAILED` `LOGIN_AUTOMATION_FAILED` `LOGIN_VERIFY_TIMEOUT` `LOGIN_WINDOW_TIMEOUT` `EAS_JAVA_PROCESS_TIMEOUT` 等 |
+| 未知码 | 运行期透传给上层，`codeEntry()` 标记 `unknown` | 不抛错；日志记录原码 |
+
+### 8.5 变更流程
+
+修改协议（版本、前缀、指令集、结果码、超时语义）必须同一提交内完成：更新 `control-transport.js` 常量 → 更新 `AttachHelper.java` / `DataCenterAgent.java` → 重建 `build/java/*.jar` → 更新本文档 → 更新 `tests/agent-protocol.test.js`（跨语言一致性）与 `tests/control-transport.test.js`、`tests/login-automation.test.js` → 跑端到端 harness。

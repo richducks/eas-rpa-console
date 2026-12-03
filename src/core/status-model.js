@@ -21,7 +21,8 @@ const STAGES = Object.freeze(Object.fromEntries([
 const PAGE_STATES = Object.freeze(['login', 'home', 'apps', 'tasks']);
 
 // 结果码/错误码。category 用于归类与后续脱敏/提示；retryable=true 的失败允许 RunCoordinator 重试。
-// 标记 agent=true 的码由 Java Agent 以 ERROR:<CODE> 回写，登录自动化层透传。
+// 标记 agent=true 的码由 Java Agent 以 ERROR:<CODE> 回写；tests/agent-protocol.test.js 强制该集合与 Java 源码一致。
+// 其中 retryable=true 仅为 Node 侧判为瞬态的表单错误（login-automation.js TRANSIENT_FORM_ERRORS），其余为永久失败。
 const CODE_CATEGORIES = Object.freeze(['cancelled', 'run-control', 'configuration', 'credential', 'environment', 'process', 'window', 'automation', 'platform', 'validation', 'internal', 'result']);
 const CODE_TABLE = Object.freeze({
   TASK_CANCELLED: ['cancelled'], CANCELLED: ['cancelled'], WEB_MANUAL_CANCELLED: ['cancelled'],
@@ -50,11 +51,13 @@ const CODE_TABLE = Object.freeze({
   PROCESS_STOP_FAILED: ['process'], TIMEOUT: ['process'], RUN_PROCESSES_STOP_REQUESTED: ['process'], PROCESS_IDENTITY_MISMATCH: ['process'],
   WINDOW_HIDE_NOT_REQUIRED: ['window'], WINDOW_HIDE_UNAVAILABLE: ['window'], WINDOW_HIDE_UNSUPPORTED: ['window'], WINDOW_HIDE_FAILED: ['window'],
   WINDOW_ID_UNAVAILABLE: ['window'], LOGIN_WINDOW_TIMEOUT: ['window', { retryable: true }],
-  LOGIN_REJECTED: ['automation'], LOGIN_VERIFY_TIMEOUT: ['automation', { retryable: true }], DISCOVERY_FAILED: ['automation'],
+  LOGIN_REJECTED: ['automation', { agent: true }], LOGIN_VERIFY_TIMEOUT: ['automation', { retryable: true }], DISCOVERY_FAILED: ['automation'],
   LOGIN_AUTOMATION_FAILED: ['automation', { retryable: true }], LOGIN_AGENT_ATTACH_FAILED: ['automation', { retryable: true }],
   DATACENTER_NOT_FOUND: ['automation', { retryable: true, agent: true }], COMBO_NOT_FOUND: ['automation', { retryable: true, agent: true }],
   USERNAME_FIELD_NOT_FOUND: ['automation', { retryable: true, agent: true }], PASSWORD_FIELD_NOT_FOUND: ['automation', { retryable: true, agent: true }],
   LOGIN_BUTTON_NOT_FOUND: ['automation', { retryable: true, agent: true }],
+  // 以下三个为 Agent 回写的永久失败码（账号/密码错误、回读校验不一致），不允许 RunCoordinator 重试。
+  DATACENTER_VERIFY_FAILED: ['automation', { agent: true }], USERNAME_VERIFY_FAILED: ['automation', { agent: true }],
   CAPABILITY_LEVEL_INVALID: ['platform'], PLATFORM_PORT_CONTRACT_VIOLATION: ['platform'],
   IPC_UNTRUSTED_SENDER: ['validation'], IPC_INVALID_ARGS: ['validation'], IPC_UNKNOWN_CHANNEL: ['validation'],
   UNEXPECTED_ERROR: ['internal'],

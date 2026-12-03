@@ -34,7 +34,8 @@ test('src 中出现的全部 code / errorCode 字面量与 failure(msg, CODE) �
   for (const [code, where] of twoArg) found.set(code, [...(found.get(code) || []), ...where]);
   const unknown = [...found.keys()].filter(code => !model.isKnownCode(code));
   assert.deepEqual(unknown, [], `未登记的结果码：${unknown.map(code => `${code}@${found.get(code).join(',')}`).join('; ')}`);
-  for (const code of model.AGENT_ERROR_CODES) assert.equal(model.isRetryableCode(code), true, `${code} 为 Agent 回写的可重试码`);
+  // Agent 回写码的瞬态/永久分类由 tests/agent-protocol.test.js 对照 Java 源码与 TRANSIENT_FORM_ERRORS 强制；此处只约束归类。
+  for (const code of model.AGENT_ERROR_CODES) assert.equal(model.CODES[code].category, 'automation', `${code} 为 Agent 回写码，须归类为 automation`);
 });
 
 test('错误码分类合法且可重试集合与 RunCoordinator 一致', () => {

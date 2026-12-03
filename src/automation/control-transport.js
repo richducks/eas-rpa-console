@@ -53,6 +53,8 @@ module.exports = {
   KEY_BYTES,
   IV_BYTES,
   TAG_BYTES,
+  // 协议版本（S2-13）：当前 v2。升级时必须同时更新 Java 侧前缀常量、重建两个 jar、更新 docs/automation-protocol.md 与 tests/agent-protocol.test.js。
+  PROTOCOL_VERSION: 2,
   KEY_ENVIRONMENT_VARIABLE,
   INLINE_PAYLOAD_PREFIX,
   generateKey,
