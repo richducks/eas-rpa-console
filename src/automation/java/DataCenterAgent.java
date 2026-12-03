@@ -10,6 +10,7 @@ import java.nio.file.Paths;
 import java.lang.instrument.Instrumentation;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import javax.swing.JComboBox;
@@ -20,20 +21,30 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 public final class DataCenterAgent {
-    public static void agentmain(final String outputPath, Instrumentation instrumentation) {
+    public static void agentmain(final String agentArgs, Instrumentation instrumentation) {
         try {
             SwingUtilities.invokeAndWait(new Runnable() {
                 public void run() {
+                    // 协议 v2：agentArgs 以 "v2:" 前缀内联承载控制指令（AttachHelper 已解密，明文只在内存）；
+                    // 协议 v1：agentArgs 为明文控制文件路径，由本 Agent 读盘。两种载体的指令行格式相同。
+                    final boolean inline = agentArgs != null && agentArgs.startsWith("v2:");
+                    final List<String> lines;
                     try {
-                        List<String> lines = Files.exists(Paths.get(outputPath)) ? Files.readAllLines(Paths.get(outputPath), StandardCharsets.UTF_8) : new ArrayList<String>();
+                        lines = inline
+                                ? new ArrayList<String>(Arrays.asList(agentArgs.substring(3).split("\n", -1)))
+                                : (Files.exists(Paths.get(agentArgs)) ? Files.readAllLines(Paths.get(agentArgs), StandardCharsets.UTF_8) : new ArrayList<String>());
+                    } catch (Exception error) { writeError(agentArgs, error.getClass().getSimpleName()); return; }
+                    // 结果回写目标：v2 写回指令中声明的结果文件（控制文件已被 AttachHelper 删除）；v1 沿用控制文件路径。
+                    final String resultPath = inline && lines.size() > 1 ? decode(lines.get(1)) : agentArgs;
+                    try {
                         if (!lines.isEmpty() && "LOGIN".equals(lines.get(0))) login(lines);
                         else if (!lines.isEmpty() && "VERIFY_LOGIN".equals(lines.get(0))) verifyLogin(lines);
-                        else writeOptions(outputPath);
-                    } catch (Exception error) { writeError(outputPath, error.getClass().getSimpleName()); }
+                        else writeOptions(resultPath);
+                    } catch (Exception error) { writeError(resultPath, error.getClass().getSimpleName()); }
                 }
             });
         } catch (Exception error) {
-            writeError(outputPath, error.getClass().getSimpleName());
+            writeError(agentArgs, error.getClass().getSimpleName());
         }
     }
 

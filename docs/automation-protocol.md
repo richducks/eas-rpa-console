@@ -1,0 +1,84 @@
+# Java Agent 自动化协议
+
+状态：v2 传输已落地（S2-02）；取消/错误码统一与超时表由 S2-13 继续完善。本文是 Node 主进程与目标 JVM 内 `easrpa.DataCenterAgent` 之间的唯一协议依据，两端代码变更必须同步更新本文。
+
+## 1. 参与方
+
+```
+Node 主进程 ──spawn──▶ AttachHelper JVM ──attach API──▶ 目标 JVM（EAS 客户端）内的 DataCenterAgent
+   │                        │                                   │
+   └── 控制文件（密文）+ 密钥（环境变量）                                └── 结果文件（状态码）
+```
+
+- **Node 主进程**：`src/core/login-automation.js` 封装指令、`src/automation/control-transport.js` 加密。
+- **AttachHelper**（`build/java/attach-helper.jar`，由 clientjdk 的 java 启动，字节码 major 52 = JDK 8）：解密控制文件后立即删除，再调用 `VirtualMachine.loadAgent(agentJar, payload)`。
+- **DataCenterAgent**（`build/java/datacenter-agent.jar`，在目标 JVM 内执行）：解析载荷，在 EDT 上操作 Swing 组件，把状态码写回结果文件。
+- **结果文件**只含状态码，不含凭据。
+
+## 2. 控制指令格式（与传输版本无关）
+
+每条指令是若干文本行，`\n` 分隔，首行为命令名；路径和字段一律 UTF-8 → Base64，避免路径中的中文/空格破坏行结构。
+
+| 命令 | 行格式 | 语义 |
+|---|---|---|
+| `LOGIN` | `LOGIN` / base64(结果文件路径) / base64(数据中心) / base64(用户名) / base64(密码) | 选择数据中心、填写账号密码、点击登录 |
+| `VERIFY_LOGIN` | `VERIFY_LOGIN` / base64(结果文件路径) | 检查登录是否完成 |
+| 其他（如数据中心发现） | `<任意非 LOGIN/VERIFY_LOGIN>` / base64(结果文件路径) | 枚举可见 JComboBox 项，逐行输出 base64(项文本)；无下拉框输出 `ERROR:COMBO_NOT_FOUND` |
+
+## 3. 结果码
+
+| 结果码 | 含义 | Node 侧处理 |
+|---|---|---|
+| `SUBMITTED` | 已点击登录按钮 | 进入 VERIFY 轮询 |
+| `LOGIN_SUCCEEDED` | 登录窗口已消失 | 成功返回 |
+| `LOGIN_PENDING` | 登录表单仍可见 | 继续轮询 |
+| `ERROR:LOGIN_REJECTED` | 界面出现密码错误类提示 | 永久失败，提示用户修改密码 |
+| `ERROR:DATACENTER_NOT_FOUND` / `COMBO_NOT_FOUND` / `USERNAME_FIELD_NOT_FOUND` / `PASSWORD_FIELD_NOT_FOUND` / `LOGIN_BUTTON_NOT_FOUND` | 表单尚未就绪或结构不符 | 瞬态错误，在启动超时内重试 |
+| `ERROR:DATACENTER_VERIFY_FAILED` / `USERNAME_VERIFY_FAILED` | 写入后读回不一致 | 永久失败 |
+| `ERROR:<异常类名>` | Agent 内部异常 | 永久失败 |
+
+## 4. 传输版本
+
+### v1 —— 明文文件（仅限无凭据指令）
+
+AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明文控制文件路径，原样透传给 Agent，Agent 自行读盘。结果写回**控制文件路径本身**（历史行为）。数据中心发现（`src/core/datacenter-discovery.js`）仍使用此模式，不含凭据。
+
+### v2 —— 加密传输（所有含凭据指令必须使用）
+
+1. Node 为每条指令生成一次性 32 字节 AES-256-GCM 密钥和 12 字节 IV；
+2. 控制文件内容为 `[12 字节 IV][密文][16 字节 GCM 标签]`，文件权限 0600，位于 `mkdtemp` 私有目录，文件名 `control-<随机>.bin`；
+3. 密钥以十六进制放在 AttachHelper 子进程环境变量 `EAS_CONTROL_KEY` 中（不进命令行、不写文件、不打日志）；
+4. AttachHelper 解密并**校验 GCM 标签**后立即删除控制文件，把明文以 `v2:` 前缀作为 `loadAgent` 参数传入目标 JVM——明文只存在于两个 JVM 的内存与 attach 通道；
+5. Agent 检测到 `v2:` 前缀即内联解析，结果写回指令中声明的结果文件路径（控制文件已不存在）。
+
+安全属性与边界：
+
+- 磁盘上任何时刻都没有密码或其 Base64；进程崩溃残留的只有无效密文。
+- 密钥错误或密文被篡改时 GCM 校验失败，AttachHelper 以非零退出，**不会**回退到 v1。
+- 同用户进程仍可通过 `/proc/<pid>/environ` 或进程内存读取密钥/明文——这与读取 Node 主进程内存属于同一信任边界，不在本协议防护范围内。
+- AttachHelper 仍继承主进程环境，保证各平台 java 可执行文件所需系统变量不缺失；EAS 客户端子进程的环境变量白名单见 S2-06。
+
+## 5. 超时、重试与取消
+
+| 环节 | 参数 | 默认 | 位置 |
+|---|---|---|---|
+| 单次 AttachHelper 执行 | `timeoutMs` | 15 s | `login-automation.js` |
+| 等待登录表单就绪 | `global.startup_timeout_seconds` | 配置 | `config.js` |
+| 等待登录完成 | `global.login_timeout_seconds` | 配置 | `config.js` |
+| 轮询间隔 | `global.poll_interval_seconds`，下限 250 ms（表单）/ 500 ms（验证） | 配置 | `login-automation.js` |
+
+- 瞬态错误在对应超时内重试，每次重试重新加密生成新的控制文件与密钥；
+- 永久错误立即失败；
+- 每次重试前检查 `isCancelled()`，取消时抛出 `TASK_CANCELLED`，`finally` 清理整个临时目录。
+
+## 6. 兼容性与构建
+
+- 两端 jar 必须同时重建：`javac -source 8 -target 8 -encoding UTF-8 -d build/java/classes src/automation/java/*.java`，再分别 `jar cfm datacenter-agent.jar src/automation/java/agent-manifest.mf -C build/java/classes easrpa/` 与 `jar cf attach-helper.jar -C build/java/classes easrpa/AttachHelper.class`。
+- `javac --release 8` 无法编译 `com.sun.tools.attach`（JDK 11 的 ct.sym 不含 tools.jar API），故使用 `-source/-target 8`；所用 API 在 JDK 8 中签名一致，字节码 major 52 已实测。
+- 旧 Agent + 新 Node 不兼容（旧 Agent 把 `v2:` 载荷当路径）；新 Agent 同时支持 v1/v2，可先于 Node 升级。
+
+## 7. 验证记录（2026-12-03，Linux，JDK 11 作为目标 JVM）
+
+- 单元测试：`tests/control-transport.test.js`（往返、密文不含明文/Base64、篡改/错密钥失败、0600 权限）、`tests/login-automation.test.js`（密码不出现在临时文件/命令行/环境变量）。
+- 端到端：哑目标 JVM + 真实 AttachHelper attach：v2 LOGIN/VERIFY 正确回写、密文文件在 attach 后已删除、v1 兼容路径可用、错误密钥非零退出、输出无密码。
+- 未验证：JDK 1.8 目标 JVM（本机无 JDK 8）、Windows/macOS 实机、真实 EAS 窗口。

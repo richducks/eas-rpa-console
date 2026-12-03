@@ -3,6 +3,7 @@ const os = require('os');
 const path = require('path');
 const { findLoginWindow } = require('./windowing');
 const { currentPlatform } = require('../platform');
+const { sealControl } = require('../automation/control-transport');
 
 const encode = value => Buffer.from(String(value), 'utf8').toString('base64');
 const TRANSIENT_FORM_ERRORS = new Set([
@@ -18,8 +19,15 @@ const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, millise
 async function automateLogin({ pid, account, password, spec, environment, config, helperJar, agentJar, isCancelled, attachHelper = null, wait = sleep, platform = currentPlatform }) {
   const runAttach = attachHelper || platform.runTool.bind(platform);
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eas-rpa-login-'));
-  const controlPath = path.join(temporaryDirectory, 'control.txt');
   const outputPath = path.join(temporaryDirectory, 'result.txt');
+  // 控制指令（含凭据）经 AES-256-GCM 加密落盘，一次性密钥通过环境变量交给 AttachHelper；见 control-transport.js。
+  // AttachHelper 仍继承当前进程环境，保证各平台 java 可执行文件所需的系统变量（如 Windows SystemRoot）不缺失。
+  const attachEnvironment = extra => ({ ...process.env, ...extra });
+  const attach = async (javaExecutable, classPath, pid, agentJar, lines) => {
+    const control = sealControl(temporaryDirectory, lines);
+    return runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, control.controlPath],
+      { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true, environment: attachEnvironment(control.environment) });
+  };
   try {
     const javaHome = path.resolve(spec.workingDirectory, '..', '..', 'clientjdk');
     const javaExecutable = path.join(javaHome, 'bin', platform.javaExecutableName);
@@ -28,9 +36,8 @@ async function automateLogin({ pid, account, password, spec, environment, config
     let errorCode = 'LOGIN_AUTOMATION_FAILED';
     while (Date.now() < deadline) {
       if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
-      fs.writeFileSync(controlPath, ['LOGIN', encode(outputPath), encode(account.data_center), encode(account.username), encode(password)].join('\n'), { mode: 0o600 });
       try {
-        await runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+        await attach(javaExecutable, classPath, pid, agentJar, ['LOGIN', encode(outputPath), encode(account.data_center), encode(account.username), encode(password)]);
         const result = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
         if (result === 'SUBMITTED') break;
         errorCode = result.startsWith('ERROR:') ? result.slice(6) : 'LOGIN_AUTOMATION_FAILED';
@@ -47,9 +54,8 @@ async function automateLogin({ pid, account, password, spec, environment, config
     if (platform.loginVerificationMode === 'agent') {
       while (Date.now() < verifyDeadline) {
         if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
-        fs.writeFileSync(controlPath, ['VERIFY_LOGIN', encode(outputPath)].join('\n'), { mode: 0o600 });
         try {
-          await runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+          await attach(javaExecutable, classPath, pid, agentJar, ['VERIFY_LOGIN', encode(outputPath)]);
           const verification = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
           if (verification === 'LOGIN_SUCCEEDED') return { backend: 'java-swing-agent' };
           if (verification === 'ERROR:LOGIN_REJECTED') throw Object.assign(new Error('EAS 提示账号或密码错误，请修改密码后重试'), { code: 'LOGIN_REJECTED', permanent: true });

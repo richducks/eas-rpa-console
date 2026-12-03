@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
+const { pathToFileURL } = require('url');
 const { ConfigStore } = require('./core/config');
 const { StructuredLogger } = require('./core/logger');
 const { probeEnvironment } = require('./core/environment');
@@ -17,16 +18,21 @@ const { syncDesktopIntegration } = require('./core/desktop-integration');
 const { buildDiagnosticSnapshot, writeDiagnosticBundle } = require('./core/diagnostics');
 const { migrateLegacyUserData } = require('./core/user-data-migration');
 const { currentPlatform } = require('./platform');
+const { registerIpc } = require('./core/ipc/register');
+const { createSenderPolicy } = require('./core/ipc/sender-policy');
+const { hardenWebContents } = require('./core/ipc/hardening');
 
 let configStore;
 let logger;
 let runner;
 let runCoordinator;
+let senderPolicy;
 
 if (process.env.EAS_RPA_USER_DATA_DIR) app.setPath('userData', path.resolve(process.env.EAS_RPA_USER_DATA_DIR));
 else app.setPath('userData', path.join(app.getPath('appData'), 'enterprise-login-hub'));
 
 const launchMode = process.argv.find(arg => arg.startsWith('--mode='))?.split('=')[1] || 'login';
+const rendererUrl = pathToFileURL(path.join(__dirname, 'renderer', 'index.html')).href;
 
 const MIN_WINDOW_WIDTH = 420;
 const MIN_WINDOW_HEIGHT = 420;
@@ -103,9 +109,13 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
+  // 只信任本窗口的 webContents（主框架 + 入口页 URL）；阻止新窗口与外部导航。
+  senderPolicy.trust(win.webContents);
+  hardenWebContents(win.webContents, { expectedUrl: rendererUrl });
 
   win.on('close', () => saveWindowState(win));
   if (!forcedScreenshotSize && state?.maximized) win.maximize();
@@ -198,8 +208,14 @@ app.whenReady().then(() => {
     platform: currentPlatform
   });
   runCoordinator = new RunCoordinator(runner);
+  senderPolicy = createSenderPolicy({ expectedUrl: rendererUrl });
+  const handle = registerIpc({
+    ipcMain,
+    policy: senderPolicy,
+    onRejected: ({ channel, code, reason }) => logger.write('WARN', 'IPC_REJECTED', { run_id: null, account_id: null, stage: 'IPC', status: 'REJECTED', channel, error_code: code, reason })
+  });
 
-  ipcMain.handle('environment:get', () => ({
+  handle('environment:get', () => ({
     platform: `${os.type()} ${os.release()}`,
     session: currentPlatform.sessionType || process.env.XDG_SESSION_TYPE || '未识别',
     display: currentPlatform.isWindows ? (process.env.SESSIONNAME || 'Windows Desktop') : (process.env.DISPLAY || process.env.WAYLAND_DISPLAY || '未连接'),
@@ -207,7 +223,7 @@ app.whenReady().then(() => {
     hostname: os.hostname()
   }));
 
-  ipcMain.handle('environment:probe', async (_event, clientId) => {
+  handle('environment:probe', async (_event, clientId) => {
     const config = configStore.load();
     const result = await probeEnvironment(config, { platform: currentPlatform, clientId });
     logger.write('INFO', 'ENVIRONMENT_PROBED', {
@@ -222,11 +238,11 @@ app.whenReady().then(() => {
     return result;
   });
 
-  ipcMain.handle('config:get', () => {
+  handle('config:get', () => {
     const config = configStore.load();
     return { config, path: configStore.filePath, recovery: configStore.lastRecovery };
   });
-  ipcMain.handle('config:save', (_event, config) => {
+  handle('config:save', (_event, config) => {
     const result = configStore.save(config);
     logger.write(result.valid ? 'INFO' : 'ERROR', result.valid ? 'CONFIG_SAVED' : 'CONFIG_INVALID', {
       run_id: null,
@@ -238,7 +254,7 @@ app.whenReady().then(() => {
     return { ...result, path: configStore.filePath };
   });
 
-  ipcMain.handle('credentials:check', async (_event, accountId) => {
+  handle('credentials:check', async (_event, accountId) => {
     const account = configStore.load().accounts.find(item => item.id === accountId);
     if (!account) return { available: false, code: 'ACCOUNT_NOT_FOUND' };
     const result = await checkCredentialReference(account.password_keyring_service, account.password_keyring_key);
@@ -252,7 +268,7 @@ app.whenReady().then(() => {
     return result;
   });
 
-  ipcMain.handle('credentials:store', async (_event, request) => {
+  handle('credentials:store', async (_event, request) => {
     const account = configStore.load().accounts.find(item => item.id === request?.accountId);
     if (!account) return { stored: false, code: 'ACCOUNT_NOT_FOUND' };
     const result = await storeCredential(
@@ -270,7 +286,7 @@ app.whenReady().then(() => {
     });
     return result;
   });
-  ipcMain.handle('credentials:delete', async (_event, accountId) => {
+  handle('credentials:delete', async (_event, accountId) => {
     const account = configStore.load().accounts.find(item => item.id === accountId);
     if (!account) return { deleted: false, code: 'ACCOUNT_NOT_FOUND' };
     const result = await deleteCredential(account.password_keyring_service, account.password_keyring_key);
@@ -278,11 +294,11 @@ app.whenReady().then(() => {
     return result;
   });
 
-  ipcMain.handle('app:paths', () => ({ userData: dataDirectory, config: configStore.filePath, logs: logger.logDirectory }));
-  ipcMain.handle('app:launch-mode', () => launchMode);
-  ipcMain.handle('app:hide-window', event => { BrowserWindow.fromWebContents(event.sender)?.hide(); return { hidden: true }; });
-  ipcMain.handle('diagnostics:preview', async (_event, clientId) => createDiagnosticSnapshot(clientId));
-  ipcMain.handle('diagnostics:export', async (_event, clientId) => {
+  handle('app:paths', () => ({ userData: dataDirectory, config: configStore.filePath, logs: logger.logDirectory }));
+  handle('app:launch-mode', () => launchMode);
+  handle('app:hide-window', event => { BrowserWindow.fromWebContents(event.sender)?.hide(); return { hidden: true }; });
+  handle('diagnostics:preview', async (_event, clientId) => createDiagnosticSnapshot(clientId));
+  handle('diagnostics:export', async (_event, clientId) => {
     const snapshot = await createDiagnosticSnapshot(clientId);
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     const result = await dialog.showSaveDialog({
@@ -295,10 +311,10 @@ app.whenReady().then(() => {
     logger.write('INFO', 'DIAGNOSTICS_EXPORTED', { run_id: null, account_id: null, stage: 'DIAGNOSTICS', status: 'COMPLETE', bytes: written.bytes, sha256: written.sha256 });
     return { exported: true, filePath: written.filePath, bytes: written.bytes, sha256: written.sha256, summary: snapshot.summary };
   });
-  ipcMain.handle('task:start-foundation', async (_event, selection) => runCoordinator.runDataCenter(configStore.load(), selection));
-  ipcMain.handle('task:start-account', async (_event, accountId) => runCoordinator.runAccount(configStore.load(), accountId));
-  ipcMain.handle('task:stop', () => runner.stop());
-  ipcMain.handle('datacenters:discover', async (_event, clientId) => {
+  handle('task:start-foundation', async (_event, selection) => runCoordinator.runDataCenter(configStore.load(), selection));
+  handle('task:start-account', async (_event, accountId) => runCoordinator.runAccount(configStore.load(), accountId));
+  handle('task:stop', () => runner.stop());
+  handle('datacenters:discover', async (_event, clientId) => {
     try {
       const result = await discoverDataCenters(configStore.load(), { clientId, helperJar: path.join(javaAssetRoot, 'attach-helper.jar'), agentJar: path.join(javaAssetRoot, 'datacenter-agent.jar'), platform: currentPlatform });
       logger.write('INFO', 'DATACENTERS_DISCOVERED', { run_id: null, account_id: null, stage: 'DISCOVER_DATACENTERS', status: 'COMPLETE', count: result.dataCenters.length, backend: result.windowBackend });
@@ -309,13 +325,13 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('client:inspect', (_event, directory) => inspectClientDirectory(directory, currentPlatform));
-  ipcMain.handle('eas-settings:get', (_event, clientId) => {
+  handle('client:inspect', (_event, directory) => inspectClientDirectory(directory, currentPlatform));
+  handle('eas-settings:get', (_event, clientId) => {
     const client = configStore.load().clients.find(item => item.id === clientId);
     try { return { ok: true, ...readEasConnectionSettings(client) }; }
     catch (error) { return { ok: false, code: error.code || 'EAS_SETTINGS_READ_FAILED', message: error.message }; }
   });
-  ipcMain.handle('eas-settings:save', (_event, request) => {
+  handle('eas-settings:save', (_event, request) => {
     const client = configStore.load().clients.find(item => item.id === request?.clientId);
     try {
       const result = writeEasConnectionSettings(client, request?.values || {});
@@ -326,7 +342,7 @@ app.whenReady().then(() => {
       return { ok: false, code: error.code || 'EAS_SETTINGS_SAVE_FAILED', message: error.message };
     }
   });
-  ipcMain.handle('client:open-settings', (_event, clientId) => {
+  handle('client:open-settings', (_event, clientId) => {
     const client = configStore.load().clients.find(item => item.id === clientId);
     try {
       const result = launchClientSettings(client, { platform: currentPlatform });
@@ -338,7 +354,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('launcher:pick', async () => {
+  handle('launcher:pick', async () => {
     const result = await dialog.showOpenDialog({
       title: '选择 EAS Cloud 启动器',
       properties: ['openFile'],
@@ -349,7 +365,7 @@ app.whenReady().then(() => {
     });
     return result.canceled ? null : result.filePaths[0];
   });
-  ipcMain.handle('client-directory:pick', async () => {
+  handle('client-directory:pick', async () => {
     const result = await dialog.showOpenDialog({ title: '选择 EAS 根目录、client 目录或 bin 目录', properties: ['openDirectory'] });
     return result.canceled ? null : result.filePaths[0];
   });
