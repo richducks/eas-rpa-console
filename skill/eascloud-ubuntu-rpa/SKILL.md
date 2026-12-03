@@ -31,6 +31,28 @@ description: 在 Ubuntu 项目中设计、实现、诊断或验收 EAS Cloud Cli
 
 探测失败时保留诊断证据，并选择可解释的降级路径；不要静默退到图像点击。
 
+## JVM Agent 只读探测（ControlTreeProbe）
+
+AT-SPI 未暴露或不完整时的控件级只读探测通道：Java agent 注入目标 JVM，在 EDT 上排队一次只读组件树遍历，落盘 JSON。工具链：`src/automation/java/ControlTreeProbe.java`（agent）+ `AttachHelper.java`（客户端）→ `build/java/control-tree-probe.jar`；驱动脚本 `scripts/probe-login-tree.js`；编译 `./build-java.sh`（`-source/-target 8`）。
+
+```bash
+# attach 前必须核对目标 cmdline（pgrep -x java -o 会取到最老进程，勿用）
+ps -o cmd= -p <PID>   # 确认是目标 EAS 客户端
+node scripts/probe-login-tree.js --pid <PID> --out /tmp/probe.json --timeout 40
+```
+
+输出 JSON：`jvm`/`probeTime`/`truncated`/`windows[]`（窗口树含 class/name/bounds/visible/enabled）。脱敏约束由 agent 强制：JTextComponent（含密码框）内容永不输出，JPasswordField 仅 `password:true` + `text:null`。探测只读：不点击、不聚焦、不修改组件。
+
+已验证（2026-12-03，JDK 1.8.0_181 真实 EAS 8.8 主界面，838 组件完整枚举）：
+
+- agentmain 必须异步：`invokeLater` + queued 标记；用 `invokeAndWait` 会在 EDT 忙时挂起，且一旦 load 处理卡死，目标 attach listener 永久占死，只能重启该客户端进程才能再 attach。
+- attach listener 是懒启动：首次诊断命令（jstack/jcmd/jps）即触发；对同一目标多次 load 前先用 `jstack`（带超时）确认诊断通道健康。
+- JDK 8u 目标对 EDT 忙窗内/二次注入的 load 回裸数字码（`"0"`=成功），JDK 11 客户端会抛 `AgentLoadException: 0` 假阴性——AttachHelper 已容错：异常消息为纯数字时警告后继续，最终以输出文件为准。
+- probe 经 invokeLater 在 EDT 排队执行，AttachHelper 先退、JSON 后到：驱动脚本必须轮询输出文件；AttachHelper exit 0 且带 stderr 容错警告不算失败，只有非 0 退出才终止。
+- 启动 EAS 客户端必须以 `client/bin` 为工作目录：`../logs/client.log` 按 CWD 解析，从 /tmp 等目录启动会因 `FileNotFoundException: ../logs/client.log` 使 `EASClientStarter` 类初始化失败、bodyguard 升级线程异常退出（登录窗仍可弹出，但客户端日志全程缺失）。`/etc/.java/.systemPrefs/kingdee create failed` 的 30 秒循环告警为非 root 环境噪声，可忽略。
+- 验证方法：用同 JDK 的 Swing 演示程序模拟 EDT 忙窗（jstack 窗内实证），覆盖空闲/忙中排队/长忙超时三路径，再对真实客户端做一次授权只读探测。
+- 演示程序必须显式指定完整 JDK：本机 PATH 默认 `java` 是 openjdk-11 **headless JRE**（无 `libawt_xawt.so`），headful Swing 启动即抛 `UnsatisfiedLinkError: Can't load library: .../libawt_xawt.so`；headful 演示用 clientjdk 1.8.0_181 等完整 JDK 的绝对路径启动。
+
 ## 三阶段状态机
 
 每一步都必须具有进入条件、动作、成功条件、超时、有限重试和失败证据。建议状态如下：

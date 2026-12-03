@@ -79,6 +79,7 @@ async function main() {
 
   const timeoutMs = (Number(args.timeout) || 40) * 1000;
   const deadline = Date.now() + timeoutMs;
+  let queuedSeen = false;
   while (Date.now() < deadline) {
     let dump = null;
     try {
@@ -87,18 +88,32 @@ async function main() {
       dump = null;
     }
     if (dump) {
+      if (dump.queued) {
+        // agentmain 已落 queued 标记、probe 还在等 EDT：继续轮询等真实结果。
+        queuedSeen = true;
+        dump = null;
+      }
+    }
+    if (dump) {
       if (dump.error) {
         throw new Error(`探测失败：${dump.error}${stderr.trim() ? `（${stderr.trim()}）` : ''}`);
       }
       printSummary(dump, out);
       return 0;
     }
-    if (child.exitCode !== null) {
+    // AttachHelper exit 0 时，stderr 可能带「目标回非标准数字码（视为已注入）」的容错
+    // 警告（JDK 8u 目标对二次注入/EDT 忙场景回裸数字码），不算失败；只有非 0 退出才终止。
+    if (child.exitCode !== null && child.exitCode !== 0) {
       throw new Error(`AttachHelper 退出码 ${child.exitCode}，未产出探测结果${stderr.trim() ? `：${stderr.trim()}` : ''}`);
     }
+    // child 退出码 0 属正常路径：agentmain 异步落盘（invokeLater），
+    // AttachHelper 先退、JSON 后到，继续等输出文件而不是终止。
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error(`等待探测输出超时（${Math.round(timeoutMs / 1000)}s）`);
+  throw new Error(`等待探测输出超时（${Math.round(timeoutMs / 1000)}s）`
+      + (queuedSeen ? '：agent 已注入但目标 EDT 未执行 probe（EDT 可能阻塞或死亡）'
+          : '：agent 未见注入标记')
+      + (stderr.trim() ? `；${stderr.trim()}` : ''));
 }
 
 main().then((code) => process.exit(code)).catch((error) => {

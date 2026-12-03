@@ -166,7 +166,7 @@ Attach 失败与不兼容原因记录（本机实测，JDK 11 → JDK 11）：
 | 目标是普通进程（非 JVM） | `AttachNotSupportedException: Unable to open socket file: target process doesn't respond within 10500ms or HotSpot VM not loaded` | ≈10.5 s/次 | 附着会向目标发 `SIGQUIT`，非 JVM 进程可能被终止；超时预算须按此估算 |
 | 目标 JVM 读不到 `java.security` | `InternalError: Error loading java.security file` | — | 目标进程处于 C/POSIX locale 时出现；子进程环境白名单必须保留 `LANG`/`LC_ALL`（现有白名单已含） |
 
-仍未验证：JDK 1.8 目标 JVM、Windows/macOS 实机；真实 EAS 客户端上的登录与组件树探测（B 类授权后执行）。
+仍未验证：Windows/macOS 实机。JDK 1.8 目标 JVM 与真实 EAS 客户端组件树探测已于 2026-12-03 验证通过（见 §10）。
 
 ## 10. 只读组件树探测（S3-02 阶段 B，2026-12-03）
 
@@ -177,4 +177,7 @@ Attach 失败与不兼容原因记录（本机实测，JDK 11 → JDK 11）：
 - 输出 JSON 结构：顶层 `probeTime` / `jvm{javaVersion, javaVendor}` / `windows[]` / `truncated`；窗口含 `index, class, title, name, focused, bounds, root`；节点含 `class, name, text, tooltip, accessibleName, password, bounds, children`，`JComboBox` 另有 `items[]`、`selectedIndex`、`selectedItem`。节点上限 20000，超限置 `truncated:true`；采集失败输出 `{"error":"..."}`。
 - 构建与驱动：`scripts/build-java.sh` 构建；`scripts/probe-login-tree.js --pid <目标JVM> --out <dump.json>` 驱动（复用 AttachHelper attach → 轮询 JSON 落盘 → 打印窗口/组件摘要；AttachHelper 失败时如实回传退出码与原因首行）。
 - 集成验证：`tests/swing-agent-integration.test.js` 第 8 项——对模拟登录窗 dump 断言窗口数与组件数、JPasswordField 带 `password:true`、`text` 字段无内容、组合框 3 个数据中心，且原始 JSON 不含密码。
-- 仍未验证：真实 EAS 客户端上的探测（B 类授权后执行）、JDK 1.8 目标 JVM、Windows/macOS 实机。
+- 真实客户端验证（2026-12-03，B 类授权，目标 1.8.0_181 主界面「金蝶EAS Cloud-圣沣集团EAS8.8」NewMainFrame）：838 组件完整枚举，`truncated:false`；JTextComponent 内容未落盘；探测后目标进程存活、attach listener 仍健康（jstack 复核）。
+- JDK 8 目标兼容性（2026-12-03，与真实客户端同构 JDK 的 Swing 演示程序，jstack 实证 EDT 忙窗）：三路径通过——EDT 空闲直接落盘；EDT 忙中排队（queued 标记 → 空闲后迟到落盘）；长忙超时（客户端报 queued 超时后，窗尾两个排队 probe 相继落盘）。据此修补：`AttachHelper.java` 对 JDK 8u 忙窗内/二次注入回包的裸数字码（`"0"`=成功）容错——异常消息为纯数字时警告后继续，最终以输出文件为准，消除 `AgentLoadException: 0` 假阴性；`probe-login-tree.js` 失败判定仅以非 0 退出码为准（exit 0 + stderr 容错警告继续轮询，超时消息附 stderr）。
+- 仍未验证：Windows/macOS 实机。
+- 运维注意：attach listener 一旦因 load 处理卡死（如旧版 invokeAndWait 挂起）即永久占死，须重启目标客户端进程才能再 attach；同一目标重复 load 前先以带超时的 jstack 确认诊断通道健康；attach 前必须核对目标 cmdline（勿用 `pgrep -x java -o`）。

@@ -1,5 +1,6 @@
 package easrpa;
 
+import com.sun.tools.attach.AgentLoadException;
 import com.sun.tools.attach.VirtualMachine;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,8 +32,32 @@ public final class AttachHelper {
             try { Files.deleteIfExists(Paths.get(args[2])); } catch (Exception ignored) { }
         }
         VirtualMachine vm = VirtualMachine.attach(args[0]);
-        try { vm.loadAgent(args[1], agentArgs); }
+        try {
+            try {
+                vm.loadAgent(args[1], agentArgs);
+            } catch (AgentLoadException e) {
+                // JDK 8u 目标在 EDT 忙、agentmain 二次注入时可能回裸数字码（如 "0"=成功）而非
+                // "return code: N"；此时 agentmain 实际已执行（queued 标记/输出文件可证），
+                // 按假阴性处理：警告后继续，最终结果以 agent 输出文件为准。
+                if (isNumeric(e.getMessage())) {
+                    System.err.println("[AttachHelper] 目标回非标准数字码 " + e.getMessage()
+                            + "（视为已注入）；结果以 agent 输出文件为准");
+                } else {
+                    throw e;
+                }
+            }
+        }
         finally { vm.detach(); }
+    }
+
+    /** 裸数字响应码（如 "0"）表示目标 JVM 按成功路径回码；负数或其他文本照常抛出。 */
+    private static boolean isNumeric(String s) {
+        if (s == null || s.isEmpty()) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
     }
 
     static String decrypt(byte[] blob, String keyHex) throws Exception {

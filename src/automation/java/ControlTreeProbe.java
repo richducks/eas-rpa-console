@@ -32,6 +32,13 @@ import javax.swing.text.JTextComponent;
  * 经 AttachHelper v1 明文通道使用（不带 EAS_CONTROL_KEY 环境变量时控制文件路径
  * 原样透传给 agentmain），用法：java -cp attach-helper.jar easrpa.AttachHelper
  * <pid> control-tree-probe.jar /tmp/dump.json
+ *
+ * 执行模型（2026-12-03 实测教训）：agentmain 必须立即返回，绝不用 invokeAndWait
+ * 阻塞等待 EDT——HotSpot 的 attach listener 是单线程循环，agentmain 不返回会把
+ * listener 永久占死，目标 JVM 的 jstack/jcmd/后续 attach 全部挂起。现流程：
+ * agentmain 先落盘 queued 标记（驱动脚本据此区分「agent 未执行」与「EDT 阻塞」），
+ * 再 invokeLater 提交 probe；EDT 空闲后执行并覆盖输出文件。EDT 若死亡则 JSON
+ * 永不落盘，驱动脚本以超时+queued 状态报告，宿主 JVM 诊断通道保持可用。
  */
 public final class ControlTreeProbe {
     /** 节点上限：异常客户端（或误挂到非登录进程）时避免输出无限膨胀。 */
@@ -41,26 +48,26 @@ public final class ControlTreeProbe {
     }
 
     public static void agentmain(final String agentArgs, Instrumentation instrumentation) {
+        if (agentArgs == null) {
+            return;
+        }
+        // queued 标记先行落盘：驱动脚本读到它就知道 agent 已注入、probe 在等 EDT，
+        // 从而区分「attach 失败/EDT 死亡」与「EDT 忙，稍后执行」。
+        write(agentArgs, "{\"queued\":true,\"thread\":\"" + escape(Thread.currentThread().getName()) + "\"}");
         final StringBuilder json = new StringBuilder(64 * 1024);
         final List<String> failures = new ArrayList<String>();
-        try {
-            SwingUtilities.invokeAndWait(new Runnable() {
-                public void run() {
-                    try {
-                        probe(json);
-                    } catch (Exception error) {
-                        failures.add(error.getClass().getSimpleName());
-                    }
+        SwingUtilities.invokeLater(new Runnable() {
+            public void run() {
+                try {
+                    probe(json);
+                } catch (Throwable error) {
+                    failures.add(error.getClass().getSimpleName());
                 }
-            });
-        } catch (Exception error) {
-            failures.add(error.getClass().getSimpleName());
-        }
-        if (agentArgs != null) {
-            write(agentArgs, failures.isEmpty()
-                    ? json.toString()
-                    : "{\"error\":\"" + escape(failures.get(0)) + "\"}");
-        }
+                write(agentArgs, failures.isEmpty()
+                        ? json.toString()
+                        : "{\"error\":\"" + escape(failures.get(0)) + "\"}");
+            }
+        });
     }
 
     /** 在 EDT 上采集：遍历所有显示中的窗口，逐节点序列化。 */
