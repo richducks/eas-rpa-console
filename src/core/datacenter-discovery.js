@@ -4,6 +4,7 @@ const os = require('os');
 const { resolveLaunchSpec, resolveClientDirectory } = require('./launcher');
 const { parseDesktopFile } = require('./desktop-file');
 const { ProcessManager } = require('./process-manager');
+const { buildChildEnvironment } = require('./launch-environment');
 const { currentPlatform } = require('../platform');
 const { getClient } = require('./client-registry');
 
@@ -92,7 +93,7 @@ async function discoverLiveDataCenters(config, assets, dependencies = {}) {
     while (Date.now() < deadline) {
       fs.writeFileSync(outputPath, '', 'utf8');
       try {
-        await platform.runTool(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(javaPid), assets.agentJar, outputPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+        await platform.runTool(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(javaPid), assets.agentJar, outputPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true, environment: buildChildEnvironment({ platform, parentEnv: process.env }) });
         const lines = fs.readFileSync(outputPath, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         if (lines[0]?.startsWith('ERROR:')) lastError = lines[0].slice(6);
         else {

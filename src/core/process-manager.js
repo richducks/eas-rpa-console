@@ -1,4 +1,5 @@
 const { currentPlatform } = require('../platform');
+const { buildChildEnvironment } = require('./launch-environment');
 
 const RELEASED_HISTORY_LIMIT = 50;
 
@@ -33,7 +34,9 @@ class ProcessManager {
 
   launch(spec, context = {}) {
     this.reconcile();
-    const child = this.platform.spawnProcess(spec, { stdio: ['ignore', 'ignore', 'pipe'] });
+    // S2-06：EAS 子进程只继承白名单环境变量（含 spec.environment 显式声明），不携带主进程的无关秘密。
+    const environment = buildChildEnvironment({ platform: this.platform, parentEnv: process.env, extra: spec.environment });
+    const child = this.platform.spawnProcess(spec, { stdio: ['ignore', 'ignore', 'pipe'], environment });
     const record = this.createRecord(child.pid, context, { source: 'spawn', child, command: [spec.executable, ...(spec.args || [])].join(' ') });
     this.owned.set(child.pid, record);
     child.stderr.on('data', chunk => { record.stderr = `${record.stderr}${chunk.toString('utf8')}`.slice(-4096); });

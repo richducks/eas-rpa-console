@@ -4,6 +4,7 @@ const path = require('path');
 const { findLoginWindow } = require('./windowing');
 const { currentPlatform } = require('../platform');
 const { sealControl } = require('../automation/control-transport');
+const { buildChildEnvironment } = require('./launch-environment');
 
 const encode = value => Buffer.from(String(value), 'utf8').toString('base64');
 const TRANSIENT_FORM_ERRORS = new Set([
@@ -21,8 +22,8 @@ async function automateLogin({ pid, account, password, spec, environment, config
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eas-rpa-login-'));
   const outputPath = path.join(temporaryDirectory, 'result.txt');
   // 控制指令（含凭据）经 AES-256-GCM 加密落盘，一次性密钥通过环境变量交给 AttachHelper；见 control-transport.js。
-  // AttachHelper 仍继承当前进程环境，保证各平台 java 可执行文件所需的系统变量（如 Windows SystemRoot）不缺失。
-  const attachEnvironment = extra => ({ ...process.env, ...extra });
+  // S2-06：AttachHelper 只继承白名单系统变量（保证 Windows SystemRoot 等不缺失）+ 一次性密钥，不再整份继承主进程环境。
+  const attachEnvironment = extra => buildChildEnvironment({ platform, parentEnv: process.env, extra });
   const attach = async (javaExecutable, classPath, pid, agentJar, lines) => {
     const control = sealControl(temporaryDirectory, lines);
     return runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, control.controlPath],
