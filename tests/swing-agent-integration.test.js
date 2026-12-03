@@ -18,6 +18,7 @@ const { findLoginWindow } = require('../src/core/windowing');
 const ROOT = path.join(__dirname, '..');
 const HELPER_JAR = path.join(ROOT, 'build', 'java', 'attach-helper.jar');
 const AGENT_JAR = path.join(ROOT, 'build', 'java', 'datacenter-agent.jar');
+const PROBE_JAR = path.join(ROOT, 'build', 'java', 'control-tree-probe.jar');
 const MOCK_SOURCE = path.join(ROOT, 'src', 'automation', 'mock', 'MockEasLogin.java');
 const LOGIN_TITLE = '金蝶EAS Cloud系统登录';
 const MAIN_TITLE = '主控台';
@@ -42,7 +43,7 @@ const XVFB = ['/usr/bin/Xvfb', '/usr/X11/bin/Xvfb'].find(file => fs.existsSync(f
 const skipReason = process.platform !== 'linux' ? '仅 Linux（Xvfb + jdk.attach）运行'
   : !JAVA_HOME ? '需要带 GUI 库的 JDK（存在 lib/libawt_xawt.so 与 bin/javac）；用 EASRPA_TEST_JAVA_HOME 指向其目录'
     : !XVFB ? '需要 Xvfb（apt install xvfb）'
-      : !fs.existsSync(HELPER_JAR) || !fs.existsSync(AGENT_JAR) ? '缺少 build/java 下的 Agent jar（见 docs/automation-protocol.md 第 6 节构建）'
+      : !fs.existsSync(HELPER_JAR) || !fs.existsSync(AGENT_JAR) || !fs.existsSync(PROBE_JAR) ? '缺少 build/java 下的 Agent jar（见 scripts/build-java.sh 构建）'
         : false;
 
 async function startXvfb() {
@@ -132,6 +133,34 @@ test('Swing Agent 集成：附着模拟 EAS 登录窗口 JVM，枚举数据中�
     await currentPlatform.runTool(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), AGENT_JAR, outputPath], { timeoutMs: 20000 });
     const options = fs.readFileSync(outputPath, 'utf8').trim().split('\n').map(line => Buffer.from(line, 'base64').toString('utf8'));
     assert.deepEqual(options, ['EAS88 开发', 'EAS90 测试', 'EAS 生产']);
+  });
+
+  await t.test('组件树探测：ControlTreeProbe dump 登录窗口结构与控件识别依据', async () => {
+    const dumpPath = path.join(temp, 'probe-dump.json');
+    fs.writeFileSync(dumpPath, '');
+    await currentPlatform.runTool(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), PROBE_JAR, dumpPath], { timeoutMs: 20000 });
+    const raw = fs.readFileSync(dumpPath, 'utf8');
+    const dump = JSON.parse(raw);
+    assert.equal(dump.windows.length, 1);
+    assert.equal(dump.windows[0].title, LOGIN_TITLE);
+    const collect = (node, out) => {
+      out.push(node);
+      for (const child of node.children || []) collect(child, out);
+    };
+    const nodes = [];
+    collect(dump.windows[0].root, nodes);
+    assert.ok(nodes.length > 1, '组件树应有多个节点');
+    // 安全约束：JTextComponent 内容（含密码）永不落盘，密码框只留 password 标记
+    assert.ok(!raw.includes(EXPECTED_PASSWORD), '探测输出不得含密码');
+    assert.ok(nodes.some(node => node.class.endsWith('JPasswordField')), '密码框应为 JPasswordField');
+    assert.ok(nodes.find(node => node.password).text === null, '密码框不得携带文本内容');
+    const combo = nodes.find(node => node.items && node.items.length > 0);
+    assert.ok(combo, '应有数据中心下拉框');
+    assert.deepEqual(combo.items, ['EAS88 开发', 'EAS90 测试', 'EAS 生产']);
+    // text 只承载 JLabel/AbstractButton 的静态显示文本，可作控件识别依据
+    for (const node of nodes) {
+      assert.ok(node.text === null || typeof node.text === 'string', `text 必须为 null 或字符串（${node.class}）`);
+    }
   });
 
   const x11Tools = { xwininfo: true, xprop: true };

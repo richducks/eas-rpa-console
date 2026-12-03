@@ -75,6 +75,7 @@ AttachHelper 以无 `EAS_CONTROL_KEY` 环境变量启动时：`args[2]` 为明�
 
 - 两端 jar 必须同时重建：`javac -source 8 -target 8 -encoding UTF-8 -d build/java/classes src/automation/java/*.java`，再分别 `jar cfm datacenter-agent.jar src/automation/java/agent-manifest.mf -C build/java/classes easrpa/` 与 `jar cf attach-helper.jar -C build/java/classes easrpa/AttachHelper.class`。
 - `javac --release 8` 无法编译 `com.sun.tools.attach`（JDK 11 的 ct.sym 不含 tools.jar API），故使用 `-source/-target 8`；所用 API 在 JDK 8 中签名一致，字节码 major 52 已实测。
+- 上述命令已固化为 `scripts/build-java.sh`：统一构建 `attach-helper.jar` / `datacenter-agent.jar` / `control-tree-probe.jar`（第三个见 §10）。
 - 旧 Agent + 新 Node 不兼容（旧 Agent 把 `v2:` 载荷当路径）；新 Agent 同时支持 v1/v2，可先于 Node 升级。
 
 ## 7. 验证记录（2026-12-03，Linux，JDK 11 作为目标 JVM）
@@ -165,4 +166,15 @@ Attach 失败与不兼容原因记录（本机实测，JDK 11 → JDK 11）：
 | 目标是普通进程（非 JVM） | `AttachNotSupportedException: Unable to open socket file: target process doesn't respond within 10500ms or HotSpot VM not loaded` | ≈10.5 s/次 | 附着会向目标发 `SIGQUIT`，非 JVM 进程可能被终止；超时预算须按此估算 |
 | 目标 JVM 读不到 `java.security` | `InternalError: Error loading java.security file` | — | 目标进程处于 C/POSIX locale 时出现；子进程环境白名单必须保留 `LANG`/`LC_ALL`（现有白名单已含） |
 
-仍未验证：JDK 1.8 目标 JVM、Windows/macOS 实机、真实 EAS 客户端（S3-02 阶段 B，B 类授权后执行）。
+仍未验证：JDK 1.8 目标 JVM、Windows/macOS 实机；真实 EAS 客户端上的登录与组件树探测（B 类授权后执行）。
+
+## 10. 只读组件树探测（S3-02 阶段 B，2026-12-03）
+
+`ControlTreeProbe`（`build/java/control-tree-probe.jar`，与 §6 同为 major 52）是**诊断工具**：附着到目标 JVM，把所有显示中的 Swing 窗口组件树写成 JSON，用于在真实 EAS 客户端上确认控件结构、核对识别策略。不承担生产登录职责（生产走 §1–§8 的 DataCenterAgent 协议）。
+
+- 只读约束：不点击、不聚焦、不修改任何组件，输出仅含静态属性；manifest 关闭 `Can-Redefine-Classes` / `Can-Retransform-Classes` 强化该承诺。
+- 安全约束：`JTextComponent` 的文本内容（用户名/密码/版本号等）一律不落盘，`JPasswordField` 只输出 `password:true` 标记——即使界面残留已输入的密码也不会被导出。
+- 输出 JSON 结构：顶层 `probeTime` / `jvm{javaVersion, javaVendor}` / `windows[]` / `truncated`；窗口含 `index, class, title, name, focused, bounds, root`；节点含 `class, name, text, tooltip, accessibleName, password, bounds, children`，`JComboBox` 另有 `items[]`、`selectedIndex`、`selectedItem`。节点上限 20000，超限置 `truncated:true`；采集失败输出 `{"error":"..."}`。
+- 构建与驱动：`scripts/build-java.sh` 构建；`scripts/probe-login-tree.js --pid <目标JVM> --out <dump.json>` 驱动（复用 AttachHelper attach → 轮询 JSON 落盘 → 打印窗口/组件摘要；AttachHelper 失败时如实回传退出码与原因首行）。
+- 集成验证：`tests/swing-agent-integration.test.js` 第 8 项——对模拟登录窗 dump 断言窗口数与组件数、JPasswordField 带 `password:true`、`text` 字段无内容、组合框 3 个数据中心，且原始 JSON 不含密码。
+- 仍未验证：真实 EAS 客户端上的探测（B 类授权后执行）、JDK 1.8 目标 JVM、Windows/macOS 实机。
