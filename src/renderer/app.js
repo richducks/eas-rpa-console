@@ -3,7 +3,6 @@ const runTimeline = window.easApp.runState;
 const stageLabels = window.easApp.stageLabels;
 
 let appConfig = null;
-let configPath = '';
 let clients = [];
 let selectedClientId = null;
 let accounts = [];
@@ -32,7 +31,7 @@ const workspaceModules = [
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
-const escapeHtml = value => String(value ?? '').replace(/[&<>\"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch]));
+const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
 const uniqueStrings = values => [...new Set((values || []).map(value => String(value || '').trim()).filter(Boolean))];
 
@@ -121,7 +120,7 @@ function clientVersionLabel(client) {
 }
 
 function renderWorkspaceModules() {
-  const cards = workspaceModules.map((item, index) => `<button type="button" class="quick-app" data-module="${escapeHtml(item.id)}"><span class="app-icon">${escapeHtml(item.icon)}</span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.state)}</small></button>`).join('');
+  const cards = workspaceModules.map(item => `<button type="button" class="quick-app" data-module="${escapeHtml(item.id)}"><span class="app-icon">${escapeHtml(item.icon)}</span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.state)}</small></button>`).join('');
   const home = $('#home-quick-apps');
   if (home) home.innerHTML = cards;
   const grid = $('#app-module-grid');
@@ -156,12 +155,6 @@ function enterWorkbench(account = authenticatedAccount) {
   renderWorkspaceModules();
   renderRunTimeline();
   showWorkspacePage('home');
-}
-
-function leaveWorkbench() {
-  $('#workbench-view').hidden = true;
-  $('#auth-view').hidden = false;
-  authenticatedAccount = null;
 }
 
 function showWorkbenchDemo() {
@@ -328,7 +321,6 @@ function populateSettings() {
 async function loadConfig() {
   const result = await desktop.getConfig();
   appConfig = result.config;
-  configPath = result.path;
   clients = Array.isArray(appConfig.clients) ? appConfig.clients : [];
   accounts = Array.isArray(appConfig.accounts) ? appConfig.accounts : [];
   selectedClientId = clients.some(client => client.id === appConfig.active_client_id) ? appConfig.active_client_id : clients[0]?.id || null;
@@ -818,6 +810,8 @@ async function openClientSettings() {
   await openDrawer('settings-drawer');
 }
 
+// 主进程在截图模式下通过 executeJavaScript("goTo(...)") 调用，静态分析看不到引用。
+// eslint-disable-next-line no-unused-vars
 function goTo(page) {
   if (page === 'environment' || page === 'logs') return openDrawer('diagnostic-drawer');
   if (page === 'settings') return openDrawer('settings-drawer');

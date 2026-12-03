@@ -31,4 +31,5 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run check
       - run: npm run check:boundary
+      - run: npm run lint
       - run: npm test

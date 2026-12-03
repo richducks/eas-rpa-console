@@ -6,10 +6,10 @@ const SENSITIVE_KEYS = /(password|passwd|secret|token|credential|clipboard|autho
 function redactString(text, home = os.homedir()) {
   let out = text
     .replace(/(password|passwd|secret|token|credential)\s*[=:]\s*([^\s,;]+)/gi, '$1=[REDACTED]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+/gi, '$1[REDACTED]')
     // URL / JDBC 内嵌凭据：scheme://user:pass@host、jdbc:oracle:thin:user/pass@host
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)([^\/\s:@]+):([^\/\s@]+)@/gi, '$1[REDACTED]@')
-    .replace(/(jdbc:[a-z0-9]+:)(thin:)?([^\/\s:@]+)\/([^@\s]+)@/gi, '$1$2[REDACTED]@');
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, '$1[REDACTED]@')
+    .replace(/(jdbc:[a-z0-9]+:)(thin:)?([^/\s:@]+)\/([^@\s]+)@/gi, '$1$2[REDACTED]@');
   if (home && home.length > 1) out = out.split(home).join('~');
   return out
     .replace(/([A-Za-z]:\\Users\\)[^\\/\s]+/gi, '$1[USER]')

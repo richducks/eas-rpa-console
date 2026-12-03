@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPlatformAdapter } = require('../src/platform');
-const { assertPlatformAdapter } = require('../src/core/ports/platform-ports');
 
 // S1-07：同一套契约测试验证三平台适配器。
 // 结构断言在任何主机上运行；依赖真实平台环境的行为断言仅在适配器与宿主平台一致时执行，
@@ -102,7 +101,7 @@ test('diagnostics 契约：describeCapabilities 返回能力卡片数组', () =>
   }
 });
 
-test('行为验证（仅原生宿主执行）：detectSession 返回会话证据', async t => {
+test('行为验证（仅原生宿主执行）：detectSession 返回会话证据', async () => {
   for (const entry of RAW_PLATFORMS) {
     const adapter = adapterFor(entry);
     if (adapter.rawPlatform !== process.platform) {
@@ -116,7 +115,7 @@ test('行为验证（仅原生宿主执行）：detectSession 返回会话证据
   }
 });
 
-test('行为验证（仅原生宿主执行）：commandExists 探测首个环境命令', async t => {
+test('行为验证（仅原生宿主执行）：commandExists 探测首个环境命令', async () => {
   for (const entry of RAW_PLATFORMS) {
     const adapter = adapterFor(entry);
     if (adapter.rawPlatform !== process.platform) {
@@ -128,7 +127,7 @@ test('行为验证（仅原生宿主执行）：commandExists 探测首个环境
   }
 });
 
-test('行为验证（仅原生宿主执行）：credentials.check 只读探测返回原因码', async t => {
+test('行为验证（仅原生宿主执行）：credentials.check 只读探测返回原因码', async () => {
   for (const entry of RAW_PLATFORMS) {
     const adapter = adapterFor(entry);
     if (adapter.rawPlatform !== process.platform) {
