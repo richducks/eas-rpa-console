@@ -6,13 +6,13 @@ const RUN_STATUS = Object.freeze({ IDLE: 'IDLE', RUNNING: 'RUNNING', SUCCESS: 'S
 const TERMINAL_RUN_STATUSES = Object.freeze(['SUCCESS', 'FAILED', 'STOPPED', 'PARTIAL']);
 
 // 阶段（stage）的状态：日志 RUN_STATE_CHANGED 与 task:event 共用。
-const STAGE_STATUS = Object.freeze({ RUNNING: 'RUNNING', COMPLETE: 'COMPLETE', SKIPPED: 'SKIPPED', REJECTED: 'REJECTED', FAILED: 'FAILED', STOPPED: 'STOPPED' });
+const STAGE_STATUS = Object.freeze({ RUNNING: 'RUNNING', COMPLETE: 'COMPLETE', SKIPPED: 'SKIPPED', REJECTED: 'REJECTED', FAILED: 'FAILED', STOPPED: 'STOPPED', PENDING: 'PENDING' });
 
 // 阶段名。kind=run 为自动登录流水线阶段（runner.js）；kind=operation 为配置/诊断/凭据等运维操作（main.js 日志 stage）。
 const STAGES = Object.freeze(Object.fromEntries([
   ...['VALIDATE_CONFIG', 'VALIDATE_CREDENTIAL', 'DISCOVER_ENV', 'START_CLIENT', 'WAIT_PROCESS', 'WAIT_LOGIN_WINDOW', 'CONCEAL_LOGIN_WINDOW', 'PROBE_LOGIN_CONTROLS', 'SELECT_DATACENTER', 'SET_USERNAME', 'SET_PASSWORD', 'SUBMIT_LOGIN', 'VERIFY_LOGIN'].map(name => [name, 'run']),
   ...['SUCCESS', 'FAILED', 'STOPPED'].map(name => [name, 'run-terminal']),
-  ...['CONFIGURE', 'CONFIGURE_CLIENT', 'DISCOVER_DATACENTERS', 'STORE_CREDENTIAL', 'DELETE_CREDENTIAL', 'DIAGNOSTICS', 'IPC'].map(name => [name, 'operation']),
+  ...['CONFIGURE', 'CONFIGURE_CLIENT', 'DISCOVER_DATACENTERS', 'STORE_CREDENTIAL', 'DELETE_CREDENTIAL', 'DIAGNOSTICS', 'IPC', 'STOP'].map(name => [name, 'operation']),
   // 同名阶段既出现在登录流水线也出现在运维日志。
   ...['VALIDATE_CREDENTIAL', 'DISCOVER_ENV'].map(name => [name, 'both'])
 ]));
@@ -38,7 +38,7 @@ const CODE_TABLE = Object.freeze({
   DESKTOP_REQUIRED: ['environment'],
   EAS_JAVA_PROCESS_TIMEOUT: ['process', { retryable: true }], PROCESS_ALREADY_EXITED: ['process'], PROCESS_EXITED: ['process', { retryable: true }],
   PROCESS_EXITED_WHILE_WAITING_WINDOW: ['process'], PROCESS_NOT_OWNED: ['process'], PROCESS_START_TIMEOUT: ['process', { retryable: true }],
-  PROCESS_STOP_FAILED: ['process'], TIMEOUT: ['process'],
+  PROCESS_STOP_FAILED: ['process'], TIMEOUT: ['process'], RUN_PROCESSES_STOP_REQUESTED: ['process'], PROCESS_IDENTITY_MISMATCH: ['process'],
   WINDOW_HIDE_NOT_REQUIRED: ['window'], WINDOW_HIDE_UNAVAILABLE: ['window'], WINDOW_HIDE_UNSUPPORTED: ['window'],
   WINDOW_ID_UNAVAILABLE: ['window'], LOGIN_WINDOW_TIMEOUT: ['window', { retryable: true }],
   LOGIN_REJECTED: ['automation'], LOGIN_VERIFY_TIMEOUT: ['automation', { retryable: true }],

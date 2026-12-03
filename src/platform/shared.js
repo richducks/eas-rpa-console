@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const { promisify } = require('util');
 
@@ -136,8 +137,36 @@ function createProcessPort({ spawnImpl = spawn, execFileImpl = execFileAsync } =
     },
     isProcessAlive(pid) {
       try { process.kill(Number(pid), 0); return true; } catch { return false; }
+    },
+    // 进程身份（S2-04）默认实现：仅确认存活，启动时间/命令指纹由具体适配器补充。
+    processIdentity(pid) {
+      return this.isProcessAlive(pid) ? { pid: Number(pid), startedAt: null, command: null } : null;
     }
   };
 }
 
-module.exports = { collectDescendants, createKeyringCredentialStore, stopPosixProcess, createProcessPort };
+// Linux：从 /proc/<pid>/stat 第 22 字段（starttime，自开机起的时钟滴答）与 /proc/<pid>/cmdline 取身份。
+// 滴答频率按 procps 惯例取 100；身份比对只需同一次开机内稳定，不依赖精确墙钟。
+function procIdentity(pid, { readFileSync = fs.readFileSync } = {}) {
+  const numeric = Number(pid);
+  if (!Number.isInteger(numeric) || numeric <= 0) return null;
+  try {
+    // comm 字段可能含空格与括号，以最后一个 ')' 为界切分，再从 state 字段起计数。
+    const stat = readFileSync(`/proc/${numeric}/stat`, 'utf8');
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    const startTicks = Number(fields[19]); // fields[0] = state(第 3 字段) → starttime(第 22 字段) = 索引 19
+    if (!Number.isFinite(startTicks)) return null;
+    let command = '';
+    try { command = readFileSync(`/proc/${numeric}/cmdline`).toString('utf8').replace(/\0/g, ' ').trim(); } catch { command = ''; }
+    let startedAt = null;
+    try {
+      const boot = readFileSync('/proc/stat', 'utf8').match(/^btime\s+(\d+)/m);
+      if (boot) startedAt = Math.round(Number(boot[1]) * 1000 + startTicks * 10);
+    } catch { /* /proc/stat 不可读时仅返回 startTicks */ }
+    return { pid: numeric, startedAt, startTicks, command };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { collectDescendants, createKeyringCredentialStore, stopPosixProcess, createProcessPort, procIdentity };

@@ -376,6 +376,12 @@ app.whenReady().then(() => {
   });
 });
 
+// S2-05：退出时仍有已发停止信号但未确认退出的进程，只记录不强行阻塞退出。
+app.on('before-quit', () => {
+  const pending = runner?.processManager?.pending?.() || [];
+  if (pending.length) logger?.write('WARN', 'PROCESSES_UNRESOLVED', { run_id: null, account_id: null, stage: 'STOP', status: 'PENDING', count: pending.length, pids: pending.map(item => item.pid) });
+});
+
 app.on('window-all-closed', () => {
   if (currentPlatform.shouldQuitOnAllWindowsClosed) app.quit();
 });

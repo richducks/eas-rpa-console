@@ -104,6 +104,22 @@ function createWindowsAdapter({ rawPlatform = 'win32', environment = process.env
       try { execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); return { stopped: true, code: 'STOP_SIGNAL_SENT' }; }
       catch { return { stopped: false, code: 'PROCESS_STOP_FAILED' }; }
     },
+    // S2-04：CreationDate 经 ConvertTo-Json 输出为 \/Date(ms)\/。Windows 实机未验证。
+    processIdentity(pid) {
+      const numeric = Number(pid);
+      if (!Number.isInteger(numeric) || numeric <= 0) return null;
+      try {
+        const script = `Get-CimInstance Win32_Process -Filter "ProcessId=${numeric}" | Select-Object ProcessId,CreationDate,CommandLine | ConvertTo-Json -Compress`;
+        const output = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 5000, windowsHide: true, maxBuffer: 1024 * 1024 }).trim();
+        if (!output) return null;
+        // CreationDate 形如 \/Date(1700000000000)\/，不是合法 JSON；替换成字符串后再解析。
+        const parsed = JSON.parse(output.split('\\/Date(').join('"').split(')\\/').join('"'));
+        const startedAt = Number(parsed.CreationDate) || null;
+        return { pid: numeric, startedAt, command: parsed.CommandLine || null };
+      } catch {
+        return null;
+      }
+    },
     descendants(rootPid) {
       const script = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress';
       let parsed;

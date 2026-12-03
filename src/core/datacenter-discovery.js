@@ -83,7 +83,7 @@ async function discoverLiveDataCenters(config, assets, dependencies = {}) {
   try {
     const javaProcess = await manager.waitForDescendant(record.pid, row => /(?:^|[\\/])javaw?(?:\.exe)?(?:\s|$)/i.test(row.command) && row.command.includes('com.kingdee.eas'), 30000);
     javaPid = javaProcess.pid;
-    manager.registerOwnedPid(javaPid, { runId, accountId: null });
+    manager.registerOwnedPid(javaPid, { runId, accountId: null, command: javaProcess.command });
     const javaHome = path.resolve(spec.workingDirectory, '..', '..', 'clientjdk');
     const javaExecutable = path.join(javaHome, 'bin', platform.javaExecutableName);
     const classPath = [assets.helperJar, path.join(javaHome, 'lib', 'tools.jar')].join(platform.classPathDelimiter);

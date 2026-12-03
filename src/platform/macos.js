@@ -51,6 +51,18 @@ function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env 
         return match ? { pid: Number(match[1]), ppid: Number(match[2]), command: match[3] } : null;
       }).filter(Boolean);
       return collectDescendants(rows, rootPid);
+    },
+    // S2-04：ps lstart 为固定 24 字符（"Www Mmm dd hh:mm:ss yyyy"），其后为命令行。macOS 实机未验证。
+    processIdentity(pid) {
+      const numeric = Number(pid);
+      if (!Number.isInteger(numeric) || numeric <= 0) return null;
+      let output = '';
+      try { output = execFileSync('ps', ['-o', 'lstart=,command=', '-p', String(numeric)], { encoding: 'utf8', timeout: 3000 }); }
+      catch { return null; }
+      const line = output.trim();
+      if (!line) return null;
+      const startedAt = Date.parse(line.slice(0, 24));
+      return { pid: numeric, startedAt: Number.isNaN(startedAt) ? null : startedAt, command: line.slice(24).trim() || null };
     }
   };
 }

@@ -49,7 +49,7 @@ test('paths-files 契约：脚本名、Java 可执行名与 classpath 分隔符�
 test('process-lifecycle 与 credentials 端口结构完整', () => {
   for (const entry of RAW_PLATFORMS) {
     const adapter = adapterFor(entry);
-    for (const member of ['spawnProcess', 'runTool', 'isProcessAlive', 'stopProcess', 'descendants']) {
+    for (const member of ['spawnProcess', 'runTool', 'isProcessAlive', 'processIdentity', 'stopProcess', 'descendants']) {
       assert.equal(typeof adapter[member], 'function', `${entry.adapter}.${member}`);
     }
     for (const member of ['check', 'get', 'store', 'delete']) {

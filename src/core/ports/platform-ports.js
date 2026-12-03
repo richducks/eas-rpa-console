@@ -33,6 +33,7 @@ const PORT_DEFINITIONS = [
       { name: 'spawnProcess', kind: 'function' },
       { name: 'runTool', kind: 'function' },
       { name: 'isProcessAlive', kind: 'function' },
+      { name: 'processIdentity', kind: 'function' },
       { name: 'stopProcess', kind: 'function' },
       { name: 'descendants', kind: 'function' }
     ]

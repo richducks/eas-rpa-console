@@ -65,7 +65,7 @@ class FoundationRunner {
       this.event(runId, account.id, 'WAIT_PROCESS', 'RUNNING', { pid: record.pid });
       await this.processManager.waitUntilAlive(record, 3000);
       const javaProcess = await this.processManager.waitForDescendant(record.pid, row => /(?:^|[\\/])javaw?(?:\.exe)?(?:\s|$)/i.test(row.command) && row.command.includes('com.kingdee.eas'), 15000);
-      const javaRecord = this.processManager.registerOwnedPid(javaProcess.pid, { runId, accountId: account.id });
+      const javaRecord = this.processManager.registerOwnedPid(javaProcess.pid, { runId, accountId: account.id, command: javaProcess.command });
       this.active.pid = javaRecord.pid;
       this.event(runId, account.id, 'WAIT_LOGIN_WINDOW', 'RUNNING', { pid: javaRecord.pid });
       const window = await this.dependencies.waitForLoginWindow({
