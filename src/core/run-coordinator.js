@@ -1,17 +1,7 @@
-const RETRYABLE_CODES = new Set([
-  'PROCESS_EXITED',
-  'PROCESS_START_TIMEOUT',
-  'EAS_JAVA_PROCESS_TIMEOUT',
-  'LOGIN_WINDOW_TIMEOUT',
-  'LOGIN_AUTOMATION_FAILED',
-  'LOGIN_AGENT_ATTACH_FAILED',
-  'DATACENTER_NOT_FOUND',
-  'COMBO_NOT_FOUND',
-  'USERNAME_FIELD_NOT_FOUND',
-  'PASSWORD_FIELD_NOT_FOUND',
-  'LOGIN_BUTTON_NOT_FOUND',
-  'LOGIN_VERIFY_TIMEOUT'
-]);
+const { RETRYABLE_ERROR_CODES } = require('./status-model');
+
+// 可重试码以 status-model 为唯一来源（S2-12），这里保留 Set 以维持 has() 语义。
+const RETRYABLE_CODES = new Set(RETRYABLE_ERROR_CODES);
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
