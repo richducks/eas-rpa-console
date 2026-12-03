@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { collectDescendants, createKeyringCredentialStore, stopPosixProcess } = require('./shared');
+const { collectDescendants, createKeyringCredentialStore, createProcessPort, stopPosixProcess } = require('./shared');
 
 const execFileAsync = promisify(execFile);
 
@@ -164,6 +164,7 @@ function createLinuxAdapter({ rawPlatform = 'linux', environment = process.env }
       if (tools.atspi || tools.dogtail) return findWithAtspi(pid, title);
       return null;
     },
+    ...createProcessPort(),
     stopProcess: stopPosixProcess,
     descendants(rootPid) {
       const rows = [];

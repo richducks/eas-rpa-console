@@ -23,7 +23,8 @@ test('登录表单尚未加载时持续重试，加载完成后填写并提交',
     helperJar: 'helper.jar',
     agentJar: 'agent.jar',
     attachHelper,
-    wait: async () => {}
+    wait: async () => {},
+    platform: { javaExecutableName: 'java.exe', classPathDelimiter: ';', loginVerificationMode: 'agent' }
   });
   assert.equal(attempts, 3);
   assert.equal(result.backend, 'java-swing-agent');
@@ -43,6 +44,7 @@ test('EAS 返回密码错误时登录任务明确失败', async () => {
     spec: { workingDirectory: 'C:\\EAS\\client\\bin' },
     environment: { session: { type: 'windows' }, tools: {} },
     config: { global: { startup_timeout_seconds: 2, login_timeout_seconds: 1, poll_interval_seconds: 0.01 }, ui: {} },
-    helperJar: 'helper.jar', agentJar: 'agent.jar', attachHelper, wait: async () => {}
+    helperJar: 'helper.jar', agentJar: 'agent.jar', attachHelper, wait: async () => {},
+    platform: { javaExecutableName: 'java.exe', classPathDelimiter: ';', loginVerificationMode: 'agent' }
   }), error => error.code === 'LOGIN_REJECTED');
 });

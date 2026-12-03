@@ -1,12 +1,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
 const { findLoginWindow } = require('./windowing');
 const { currentPlatform } = require('../platform');
 
-const execFileAsync = promisify(execFile);
 const encode = value => Buffer.from(String(value), 'utf8').toString('base64');
 const TRANSIENT_FORM_ERRORS = new Set([
   'LOGIN_AUTOMATION_FAILED',
@@ -18,22 +15,22 @@ const TRANSIENT_FORM_ERRORS = new Set([
 ]);
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-async function automateLogin({ pid, account, password, spec, environment, config, helperJar, agentJar, isCancelled, attachHelper = execFileAsync, wait = sleep, platform = currentPlatform }) {
-  const isWindows = platform.isWindows || environment?.session?.type === 'windows';
+async function automateLogin({ pid, account, password, spec, environment, config, helperJar, agentJar, isCancelled, attachHelper = null, wait = sleep, platform = currentPlatform }) {
+  const runAttach = attachHelper || platform.runTool.bind(platform);
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eas-rpa-login-'));
   const controlPath = path.join(temporaryDirectory, 'control.txt');
   const outputPath = path.join(temporaryDirectory, 'result.txt');
   try {
     const javaHome = path.resolve(spec.workingDirectory, '..', '..', 'clientjdk');
-    const javaExecutable = path.join(javaHome, 'bin', isWindows ? 'java.exe' : platform.javaExecutableName);
-    const classPath = [helperJar, path.join(javaHome, 'lib', 'tools.jar')].join(isWindows ? ';' : platform.classPathDelimiter);
+    const javaExecutable = path.join(javaHome, 'bin', platform.javaExecutableName);
+    const classPath = [helperJar, path.join(javaHome, 'lib', 'tools.jar')].join(platform.classPathDelimiter);
     const deadline = Date.now() + config.global.startup_timeout_seconds * 1000;
     let errorCode = 'LOGIN_AUTOMATION_FAILED';
     while (Date.now() < deadline) {
       if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
       fs.writeFileSync(controlPath, ['LOGIN', encode(outputPath), encode(account.data_center), encode(account.username), encode(password)].join('\n'), { mode: 0o600 });
       try {
-        await attachHelper(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeout: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+        await runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
         const result = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
         if (result === 'SUBMITTED') break;
         errorCode = result.startsWith('ERROR:') ? result.slice(6) : 'LOGIN_AUTOMATION_FAILED';
@@ -47,12 +44,12 @@ async function automateLogin({ pid, account, password, spec, environment, config
     const result = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
     if (result !== 'SUBMITTED') throw Object.assign(new Error('等待 EAS 登录表单加载超时'), { code: errorCode });
     const verifyDeadline = Date.now() + config.global.login_timeout_seconds * 1000;
-    if (isWindows) {
+    if (platform.loginVerificationMode === 'agent') {
       while (Date.now() < verifyDeadline) {
         if (isCancelled?.()) throw Object.assign(new Error('任务已停止'), { code: 'TASK_CANCELLED' });
         fs.writeFileSync(controlPath, ['VERIFY_LOGIN', encode(outputPath)].join('\n'), { mode: 0o600 });
         try {
-          await attachHelper(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeout: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+          await runAttach(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(pid), agentJar, controlPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
           const verification = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8').trim() : '';
           if (verification === 'LOGIN_SUCCEEDED') return { backend: 'java-swing-agent' };
           if (verification === 'ERROR:LOGIN_REJECTED') throw Object.assign(new Error('EAS 提示账号或密码错误，请修改密码后重试'), { code: 'LOGIN_REJECTED', permanent: true });

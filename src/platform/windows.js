@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
-const { collectDescendants } = require('./shared');
+const { collectDescendants, createProcessPort } = require('./shared');
 
 const execFileAsync = promisify(execFile);
 
@@ -99,6 +99,7 @@ function createWindowsAdapter({ rawPlatform = 'win32', environment = process.env
     },
     async findLoginWindow({ pid, title }) { return { id: null, pid: Number(pid), title: title || '', backend: 'java-swing-agent' }; },
     async concealLoginWindow() { return { hidden: false, code: 'WINDOW_HIDE_NOT_REQUIRED' }; },
+    ...createProcessPort(),
     stopProcess({ pid }) {
       try { execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); return { stopped: true, code: 'STOP_SIGNAL_SENT' }; }
       catch { return { stopped: false, code: 'PROCESS_STOP_FAILED' }; }

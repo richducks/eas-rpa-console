@@ -1,15 +1,11 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { execFile } = require('child_process');
-const { promisify } = require('util');
 const { resolveLaunchSpec, resolveClientDirectory } = require('./launcher');
 const { parseDesktopFile } = require('./desktop-file');
 const { ProcessManager } = require('./process-manager');
 const { currentPlatform } = require('../platform');
 const { getClient } = require('./client-registry');
-
-const execFileAsync = promisify(execFile);
 
 function decodeXml(value) {
   return String(value || '').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -96,7 +92,7 @@ async function discoverLiveDataCenters(config, assets, dependencies = {}) {
     while (Date.now() < deadline) {
       fs.writeFileSync(outputPath, '', 'utf8');
       try {
-        await execFileAsync(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(javaPid), assets.agentJar, outputPath], { timeout: 15000, maxBuffer: 64 * 1024, windowsHide: true });
+        await platform.runTool(javaExecutable, ['-cp', classPath, 'easrpa.AttachHelper', String(javaPid), assets.agentJar, outputPath], { timeoutMs: 15000, maxBuffer: 64 * 1024, windowsHide: true });
         const lines = fs.readFileSync(outputPath, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
         if (lines[0]?.startsWith('ERROR:')) lastError = lines[0].slice(6);
         else {

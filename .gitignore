@@ -2,6 +2,7 @@ node_modules/
 dist/
 logs/
 artifacts/
+prototype/java-agent/build/
 config.yaml
 *.log
 .env

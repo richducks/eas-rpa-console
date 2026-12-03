@@ -58,3 +58,17 @@
 - src/core: 20
 - src/platform: 6
 - src/renderer: 6
+
+
+## 附：S1 边界治理结果（2026-12-03）
+
+本表 S0 记录的核心层平台耦合已全部治理（S1-02/S1-03）：
+
+- `process-manager.js`：spawn → `platform.spawnProcess`；kill 探活 → `platform.isProcessAlive`
+- `login-automation.js`：execFile → `platform.runTool`（attachHelper 默认）；`isWindows` 业务判断三处 → `platform.loginVerificationMode / javaExecutableName / classPathDelimiter`
+- `datacenter-discovery.js`：execFileAsync → `platform.runTool`
+- `client-settings.js`：默认 spawn → `platform.spawnProcess`
+
+现状（可执行检查 `npm run check:boundary`，规则 R1-R5）：src/core 24 个文件零 child_process / process.platform / 凭据 API 调用 / 系统路径 / electron 依赖。平台判断仅存在于 src/platform 适配器与 src/main.js 组合根。
+
+新增契约产物：src/core/ports/platform-ports.js（八端口可执行契约）、src/core/platform-capabilities.js（九维能力模型）、src/core/automation/backend-contract.js（自动化协议）、src/core/permission-guidance.js（权限引导）；契约文档 docs/s1-platform-ports.md；原型证据 prototype/java-agent/README.md。

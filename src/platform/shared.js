@@ -1,4 +1,7 @@
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
+const { promisify } = require('util');
+
+const execFileAsync = promisify(execFile);
 
 function collectDescendants(rows, rootPid) {
   const result = [];
@@ -108,4 +111,33 @@ function stopPosixProcess({ pid, child }) {
   }
 }
 
-module.exports = { collectDescendants, createKeyringCredentialStore, stopPosixProcess };
+
+// 进程生命周期端口（S1-03）：Node spawn/execFile 本身跨平台，由适配器统一暴露给核心层，
+// 核心业务不得直接 require('child_process')（见 scripts/check-platform-boundary.js）。
+function createProcessPort({ spawnImpl = spawn, execFileImpl = execFileAsync } = {}) {
+  return {
+    spawnProcess(spec, options = {}) {
+      return spawnImpl(spec.executable, spec.args || [], {
+        cwd: spec.workingDirectory,
+        env: options.environment || process.env,
+        shell: false,
+        detached: false,
+        stdio: options.stdio || ['ignore', 'ignore', 'pipe'],
+        windowsHide: Boolean(options.windowsHide)
+      });
+    },
+    async runTool(executable, args, options = {}) {
+      return execFileImpl(executable, args || [], {
+        timeout: options.timeoutMs || 15000,
+        maxBuffer: options.maxBuffer || 64 * 1024,
+        windowsHide: Boolean(options.windowsHide),
+        env: options.environment || process.env
+      });
+    },
+    isProcessAlive(pid) {
+      try { process.kill(Number(pid), 0); return true; } catch { return false; }
+    }
+  };
+}
+
+module.exports = { collectDescendants, createKeyringCredentialStore, stopPosixProcess, createProcessPort };

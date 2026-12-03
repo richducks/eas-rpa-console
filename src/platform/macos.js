@@ -1,6 +1,6 @@
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
-const { collectDescendants, createKeyringCredentialStore, stopPosixProcess } = require('./shared');
+const { collectDescendants, createKeyringCredentialStore, createProcessPort, stopPosixProcess } = require('./shared');
 
 const execFileAsync = promisify(execFile);
 
@@ -40,6 +40,7 @@ function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env 
     },
     async findLoginWindow() { return null; },
     async concealLoginWindow() { return { hidden: false, code: 'WINDOW_HIDE_UNSUPPORTED' }; },
+    ...createProcessPort(),
     stopProcess: stopPosixProcess,
     descendants(rootPid) {
       let output = '';

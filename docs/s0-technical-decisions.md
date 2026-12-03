@@ -25,7 +25,17 @@
 
 ## ADR-0004 Java Agent 兼容底线：先支持 JDK 1.8 客户端（EAS ≥8.5），JDK 1.6 支持待决策
 
-- 状态：提议（待用户决策 S0 开放问题 1）
+- 状态：已接受（S1，2026-12-03 用户批复「按照方案执行」采纳提议）
 - 背景：预构建 jar 全部 major=52，只能装入 JDK 1.8+；EAS ≤8.2 客户端为 JDK 1.6（32 位）；javac 11 最低 --release 7，产出 major=51 无法装入 JDK 1.6（major≤50 需旧编译器）。
 - 决策（提议）：正式支持矩阵起步为"客户端 JVM ≥ JDK 1.8（EAS ≥8.5）"；如需覆盖 8.2 及以下，S1 用旧工具链另出 major=50 兼容构建并单独验收。
 - 后果：边界清晰、测试矩阵收敛；代价是放弃极老旧 EAS 站点（需用户确认实际客户版本分布）。
+
+## ADR-0005 执行架构：Local Executor 单机为主，Java Agent 主路径 + 原生辅助功能后备
+
+- 状态：已接受（S1，2026-12-03，用户批复「按照方案执行」）
+- 背景：Goal 允许 Local/Remote 两种执行模式；Remote Executor 部署属 B 类（未授权）；S0 可行性确认单机本地执行链路完整（Agent Attach → Swing 操作 → Python AT-SPI 探针）。
+- 决策：
+  1. S1 仅实现 Local Executor；Remote Executor 不部署、不实现传输层，仅在 Platform Ports 与 Automation Backend 契约中预留 `executionMode` 字段（`local`/`remote`），为未来扩展留位。
+  2. 自动化主路径 = Java Swing Agent（Attach 到 EAS JVM 读取组件树并受控操作）；后备路径 = 原生辅助功能 API（Windows UIA / macOS AX / Linux AT-SPI），当 Agent 不可用（JDK 1.6 客户端、Attach 失败）时按能力矩阵降级并给出原因码。
+  3. 支持范围：Windows 为主目标；Linux 可行（X11/Wayland 分开验收）；macOS 实验（无官方 EAS 客户端，仅凭据+启动）；客户端 JVM 底线 JDK 1.8（ADR-0004）。
+- 后果：架构收敛到单机链路，S1 契约无需分布式复杂性；代价是 Remote 场景（无人值守集中执行）延后，能力矩阵必须显式声明不支持而非静默降级。

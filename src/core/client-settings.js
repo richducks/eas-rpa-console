@@ -1,7 +1,6 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
 const { parseDesktopFile } = require('./desktop-file');
 const { resolveClientDirectory } = require('./launcher');
 const { currentPlatform } = require('../platform');
@@ -59,7 +58,7 @@ function resolveClientSettingsSpec(client, options = {}) {
 
 function launchClientSettings(client, options = {}) {
   const spec = resolveClientSettingsSpec(client, options);
-  const spawnImpl = options.spawnImpl || spawn;
+  const spawnImpl = options.spawnImpl || (options.platform || currentPlatform).spawnProcess;
   const child = spawnImpl(spec.executable, spec.args, {
     cwd: spec.workingDirectory,
     env: options.environment || process.env,

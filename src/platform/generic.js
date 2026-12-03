@@ -1,6 +1,6 @@
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { createKeyringCredentialStore, stopPosixProcess } = require('./shared');
+const { createKeyringCredentialStore, createProcessPort, stopPosixProcess } = require('./shared');
 
 const execFileAsync = promisify(execFile);
 
@@ -40,6 +40,7 @@ function createGenericAdapter({ rawPlatform, environment = process.env } = {}) {
     },
     async findLoginWindow() { return null; },
     async concealLoginWindow() { return { hidden: false, code: 'WINDOW_HIDE_UNSUPPORTED' }; },
+    ...createProcessPort(),
     stopProcess: stopPosixProcess,
     descendants() { return []; }
   };

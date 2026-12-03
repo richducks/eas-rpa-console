@@ -66,6 +66,23 @@ function sanitizeConfig(config = {}, aliases = new Map()) {
   };
 }
 
+function sanitizePlatformCapabilities(model) {
+  if (!model || typeof model !== 'object') return null;
+  const dimensions = {};
+  for (const [name, entry] of Object.entries(model.dimensions || {})) {
+    dimensions[name] = { level: entry.level, reasonCode: entry.reasonCode, detail: sanitizeText(entry.detail || '') };
+    if (entry.runtimeVerified !== undefined) dimensions[name].runtimeVerified = Boolean(entry.runtimeVerified);
+    if (entry.remoteReserved !== undefined) dimensions[name].remoteReserved = Boolean(entry.remoteReserved);
+  }
+  return {
+    schema_version: model.schemaVersion || 1,
+    platform: model.platform || null,
+    execution_mode: model.executionMode || null,
+    remote_reserved: Boolean(model.remoteReserved),
+    dimensions
+  };
+}
+
 function sanitizeEnvironment(environment = {}, aliases = new Map()) {
   return {
     timestamp: environment.timestamp || null,
@@ -91,7 +108,8 @@ function sanitizeEnvironment(environment = {}, aliases = new Map()) {
       detail: sanitizeText(item.detail),
       available: Boolean(item.available),
       status: sanitizeText(item.status)
-    }))
+    })),
+    platform_capabilities: sanitizePlatformCapabilities(environment.platformCapabilities)
   };
 }
 
@@ -209,4 +227,4 @@ function writeDiagnosticBundle(filePath, snapshot) {
   return { filePath, bytes: zip.length, sha256: crypto.createHash('sha256').update(zip).digest('hex') };
 }
 
-module.exports = { sanitizeText, sanitizeConfig, sanitizeEnvironment, sanitizeLogs, buildDiagnosticSnapshot, createZip, diagnosticEntries, writeDiagnosticBundle };
+module.exports = { sanitizeText, sanitizeConfig, sanitizeEnvironment, sanitizePlatformCapabilities, sanitizeLogs, buildDiagnosticSnapshot, createZip, diagnosticEntries, writeDiagnosticBundle };

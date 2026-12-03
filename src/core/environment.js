@@ -2,6 +2,7 @@ const os = require('os');
 const { resolveLaunchSpec, publicLaunchSpec } = require('./launcher');
 const { getClient } = require('./client-registry');
 const { currentPlatform } = require('../platform');
+const { buildPlatformCapabilities } = require('./platform-capabilities');
 
 async function commandExists(command, platform = currentPlatform) {
   return platform.commandExists(command);
@@ -31,7 +32,9 @@ async function probeEnvironment(config, options = {}) {
   }
 
   const capabilities = platform.describeCapabilities({ session, tools, launcher });
-  return { timestamp: new Date().toISOString(), system: { platform: `${os.type()} ${os.release()}`, architecture: os.arch(), hostname: os.hostname() }, session, tools, launcher, client, capabilities };
+  const system = { platform: `${os.type()} ${os.release()}`, architecture: os.arch(), hostname: os.hostname() };
+  const platformCapabilities = buildPlatformCapabilities({ environment: { system, session, tools, launcher }, platform });
+  return { timestamp: new Date().toISOString(), system, session, tools, launcher, client, capabilities, platformCapabilities };
 }
 
 module.exports = { commandExists, detectSession, probeEnvironment };

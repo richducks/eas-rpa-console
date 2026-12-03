@@ -1,4 +1,3 @@
-const { spawn } = require('child_process');
 const { currentPlatform } = require('../platform');
 
 class ProcessManager {
@@ -8,13 +7,7 @@ class ProcessManager {
   }
 
   launch(spec, context = {}) {
-    const child = spawn(spec.executable, spec.args, {
-      cwd: spec.workingDirectory,
-      env: process.env,
-      shell: false,
-      detached: false,
-      stdio: ['ignore', 'ignore', 'pipe']
-    });
+    const child = this.platform.spawnProcess(spec, { stdio: ['ignore', 'ignore', 'pipe'] });
     const record = { child, pid: child.pid, accountId: context.accountId, runId: context.runId, startedAt: Date.now(), stderr: '', exited: false, exitCode: null, signal: null };
     this.owned.set(child.pid, record);
     child.stderr.on('data', chunk => { record.stderr = `${record.stderr}${chunk.toString('utf8')}`.slice(-4096); });
@@ -30,7 +23,7 @@ class ProcessManager {
   isAlive(pid) {
     const record = this.owned.get(pid);
     if (!record || record.exited) return false;
-    try { process.kill(pid, 0); return true; } catch { return false; }
+    return this.platform.isProcessAlive(pid);
   }
 
   async waitUntilAlive(record, timeoutMs = 3000) {
