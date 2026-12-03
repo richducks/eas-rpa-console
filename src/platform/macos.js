@@ -1,8 +1,38 @@
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
-const { collectDescendants, createKeyringCredentialStore, createProcessPort, stopPosixProcess } = require('./shared');
+const { collectDescendants, createKeyringCredentialStore, runCredentialTool, createProcessPort, stopPosixProcess } = require('./shared');
 
 const execFileAsync = promisify(execFile);
+
+// macOS Keychain（S2-03）：keytar 原生模块不可用时的后备，经 `security` CLI 访问通用密码项。
+// 密码只经 stdin 交给 `add-generic-password -w`（末位 -w 从标准输入读取），不进入命令行。实机未验证。
+// security 退出码：44 = 钥匙串中找不到对应项。
+const KEYCHAIN_NOT_FOUND = 44;
+
+function createMacosKeychainStore({ spawnImpl = null } = {}) {
+  const run = (args, options) => runCredentialTool('security', args, { ...(spawnImpl ? { spawnImpl } : {}), ...options });
+  return Object.freeze({
+    async check(service, key) {
+      const result = await run(['find-generic-password', '-s', service, '-a', key]);
+      if (result.ok) return { available: true, code: 'CREDENTIAL_AVAILABLE', backend: 'keychain-cli' };
+      return { available: false, code: result.code === 'UNAVAILABLE' ? 'KEYCHAIN_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_CHECK_TIMEOUT' : result.exitCode === KEYCHAIN_NOT_FOUND ? 'CREDENTIAL_MISSING' : 'CREDENTIAL_READ_FAILED' };
+    },
+    async get(service, key) {
+      const result = await run(['find-generic-password', '-s', service, '-a', key, '-w'], { capture: true });
+      if (result.ok) return { available: true, password: result.output.replace(/\r?\n$/, ''), backend: 'keychain-cli' };
+      return { available: false, code: result.code === 'UNAVAILABLE' ? 'KEYCHAIN_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_READ_TIMEOUT' : result.exitCode === KEYCHAIN_NOT_FOUND ? 'CREDENTIAL_MISSING' : 'CREDENTIAL_READ_FAILED' };
+    },
+    async store(service, key, password, label = 'EAS RPA credential') {
+      if (typeof password !== 'string' || !password.length) return { stored: false, code: 'PASSWORD_REQUIRED' };
+      const result = await run(['add-generic-password', '-U', '-s', service, '-a', key, '-l', label, '-w'], { input: password, timeoutMs: 15000 });
+      return { stored: result.ok, code: result.ok ? 'CREDENTIAL_STORED' : result.code === 'UNAVAILABLE' ? 'KEYCHAIN_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_STORE_TIMEOUT' : 'CREDENTIAL_STORE_FAILED', backend: 'keychain-cli' };
+    },
+    async delete(service, key) {
+      const result = await run(['delete-generic-password', '-s', service, '-a', key]);
+      return { deleted: result.ok, code: result.ok ? 'CREDENTIAL_DELETED' : result.code === 'UNAVAILABLE' ? 'KEYCHAIN_UNAVAILABLE' : result.exitCode === KEYCHAIN_NOT_FOUND ? 'CREDENTIAL_MISSING' : 'CREDENTIAL_DELETE_FAILED', backend: 'keychain-cli' };
+    }
+  });
+}
 
 function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env } = {}) {
   return {
@@ -22,7 +52,7 @@ function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env 
     launcherFilter: { name: '启动器', extensions: ['command', 'sh'] },
     shouldQuitOnAllWindowsClosed: false,
     loginVerificationMode: 'window-close',
-    credentials: createKeyringCredentialStore({ allowSecretTool: false }),
+    credentials: createKeyringCredentialStore({ allowSecretTool: false, fallbackStore: createMacosKeychainStore() }),
     commandProbe(command) { return { executable: 'sh', args: ['-c', 'command -v "$1"', 'probe', command] }; },
     wrapStartupScript(startupScript) { return { executable: '/bin/sh', args: [startupScript] }; },
     async commandExists(command) {
@@ -67,4 +97,4 @@ function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env 
   };
 }
 
-module.exports = { createMacosAdapter };
+module.exports = { createMacosAdapter, createMacosKeychainStore };

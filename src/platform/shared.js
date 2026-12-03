@@ -25,16 +25,17 @@ function loadKeytar() {
   try { return require('keytar'); } catch { return null; }
 }
 
-function runSecretTool(args, { input = null, capture = false, timeoutMs = 5000 } = {}) {
+// 通用凭据 CLI 调用：密码只经 stdin 传递，绝不进入命令行参数；超时只结束本函数启动的子进程。
+function runCredentialTool(command, args, { input = null, capture = false, timeoutMs = 5000, spawnImpl = spawn } = {}) {
   return new Promise(resolve => {
-    const child = spawn('secret-tool', args, { stdio: [input == null ? 'ignore' : 'pipe', capture ? 'pipe' : 'ignore', 'ignore'] });
+    const child = spawnImpl(command, args, { stdio: [input == null ? 'ignore' : 'pipe', capture ? 'pipe' : 'ignore', 'ignore'] });
     let output = '';
     let settled = false;
     const finish = result => { if (settled) return; settled = true; clearTimeout(timer); resolve(result); };
-    const timer = setTimeout(() => { child.kill('SIGTERM'); finish({ ok: false, code: 'TIMEOUT', output }); }, timeoutMs);
+    const timer = setTimeout(() => { child.kill('SIGTERM'); finish({ ok: false, code: 'TIMEOUT', exitCode: null, output }); }, timeoutMs);
     if (capture) child.stdout.on('data', chunk => { output += chunk.toString('utf8'); });
-    child.once('error', error => finish({ ok: false, code: error.code === 'ENOENT' ? 'UNAVAILABLE' : 'FAILED', output }));
-    child.once('exit', code => finish({ ok: code === 0, code: code === 0 ? 'OK' : 'NOT_FOUND', output }));
+    child.once('error', error => finish({ ok: false, code: error.code === 'ENOENT' ? 'UNAVAILABLE' : 'FAILED', exitCode: null, output }));
+    child.once('exit', code => finish({ ok: code === 0, code: code === 0 ? 'OK' : 'NOT_FOUND', exitCode: code, output }));
     if (input != null) {
       child.stdin.on('error', () => {});
       child.stdin.end(input);
@@ -42,61 +43,63 @@ function runSecretTool(args, { input = null, capture = false, timeoutMs = 5000 }
   });
 }
 
-function createKeyringCredentialStore({ allowSecretTool = false } = {}) {
+function createKeyringCredentialStore({ allowSecretTool = false, fallbackStore = null, loadKeytarImpl = loadKeytar, spawnImpl = spawn } = {}) {
+  // keytar 不可用且不允许 secret-tool 时，交给 fallbackStore（如 macOS Keychain CLI）；都没有则安全失败，绝不落明文。
+  const viaFallback = (method, args, unavailable) => (fallbackStore && typeof fallbackStore[method] === 'function' ? fallbackStore[method](...args) : unavailable);
   return Object.freeze({
     async check(service, key) {
-      const keytar = loadKeytar();
+      const keytar = loadKeytarImpl();
       if (keytar) {
         try {
           const credential = await keytar.getPassword(service, key);
           return { available: credential !== null, code: credential !== null ? 'CREDENTIAL_AVAILABLE' : 'CREDENTIAL_MISSING', backend: 'keytar' };
         } catch { /* fall through */ }
       }
-      if (!allowSecretTool) return { available: false, code: 'KEYRING_UNAVAILABLE' };
-      const result = await runSecretTool(['lookup', 'service', service, 'account', key]);
+      if (!allowSecretTool) return viaFallback('check', [service, key], { available: false, code: 'KEYRING_UNAVAILABLE' });
+      const result = await runCredentialTool('secret-tool', ['lookup', 'service', service, 'account', key], { spawnImpl });
       return result.ok
         ? { available: true, code: 'CREDENTIAL_AVAILABLE', backend: 'secret-tool' }
         : { available: false, code: result.code === 'UNAVAILABLE' ? 'SECRET_TOOL_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_CHECK_TIMEOUT' : 'CREDENTIAL_MISSING' };
     },
 
     async get(service, key) {
-      const keytar = loadKeytar();
+      const keytar = loadKeytarImpl();
       if (keytar) {
         try {
           const password = await keytar.getPassword(service, key);
           return password === null ? { available: false, code: 'CREDENTIAL_MISSING' } : { available: true, password, backend: 'keytar' };
         } catch { /* fall through */ }
       }
-      if (!allowSecretTool) return { available: false, code: 'KEYRING_UNAVAILABLE' };
-      const result = await runSecretTool(['lookup', 'service', service, 'account', key], { capture: true });
+      if (!allowSecretTool) return viaFallback('get', [service, key], { available: false, code: 'KEYRING_UNAVAILABLE' });
+      const result = await runCredentialTool('secret-tool', ['lookup', 'service', service, 'account', key], { capture: true, spawnImpl });
       if (result.ok) return { available: true, password: result.output.replace(/\r?\n$/, ''), backend: 'secret-tool' };
       return { available: false, code: result.code === 'UNAVAILABLE' ? 'SECRET_TOOL_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_READ_TIMEOUT' : 'CREDENTIAL_MISSING' };
     },
 
     async store(service, key, password, label = 'EAS RPA credential') {
       if (typeof password !== 'string' || !password.length) return { stored: false, code: 'PASSWORD_REQUIRED' };
-      const keytar = loadKeytar();
+      const keytar = loadKeytarImpl();
       if (keytar) {
         try {
           await keytar.setPassword(service, key, password);
           return { stored: true, code: 'CREDENTIAL_STORED', backend: 'keytar' };
         } catch { /* fall through */ }
       }
-      if (!allowSecretTool) return { stored: false, code: 'KEYRING_UNAVAILABLE' };
-      const result = await runSecretTool(['store', `--label=${label}`, 'service', service, 'account', key], { input: password, timeoutMs: 15000 });
+      if (!allowSecretTool) return viaFallback('store', [service, key, password, label], { stored: false, code: 'KEYRING_UNAVAILABLE' });
+      const result = await runCredentialTool('secret-tool', ['store', `--label=${label}`, 'service', service, 'account', key], { input: password, timeoutMs: 15000, spawnImpl });
       return { stored: result.ok, code: result.ok ? 'CREDENTIAL_STORED' : result.code === 'UNAVAILABLE' ? 'SECRET_TOOL_UNAVAILABLE' : result.code === 'TIMEOUT' ? 'CREDENTIAL_STORE_TIMEOUT' : 'CREDENTIAL_STORE_FAILED', backend: 'secret-tool' };
     },
 
     async delete(service, key) {
-      const keytar = loadKeytar();
+      const keytar = loadKeytarImpl();
       if (keytar) {
         try {
           const deleted = await keytar.deletePassword(service, key);
           return { deleted, code: deleted ? 'CREDENTIAL_DELETED' : 'CREDENTIAL_MISSING', backend: 'keytar' };
         } catch { /* fall through */ }
       }
-      if (!allowSecretTool) return { deleted: false, code: 'KEYRING_UNAVAILABLE' };
-      const result = await runSecretTool(['clear', 'service', service, 'account', key]);
+      if (!allowSecretTool) return viaFallback('delete', [service, key], { deleted: false, code: 'KEYRING_UNAVAILABLE' });
+      const result = await runCredentialTool('secret-tool', ['clear', 'service', service, 'account', key], { spawnImpl });
       return { deleted: result.ok, code: result.ok ? 'CREDENTIAL_DELETED' : result.code === 'UNAVAILABLE' ? 'SECRET_TOOL_UNAVAILABLE' : 'CREDENTIAL_MISSING', backend: 'secret-tool' };
     }
   });
@@ -169,4 +172,4 @@ function procIdentity(pid, { readFileSync = fs.readFileSync } = {}) {
   }
 }
 
-module.exports = { collectDescendants, createKeyringCredentialStore, stopPosixProcess, createProcessPort, procIdentity };
+module.exports = { collectDescendants, createKeyringCredentialStore, runCredentialTool, stopPosixProcess, createProcessPort, procIdentity };

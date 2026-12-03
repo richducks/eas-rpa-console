@@ -35,6 +35,8 @@ const CODE_TABLE = Object.freeze({
   CREDENTIAL_DELETE_FAILED: ['credential'], CREDENTIAL_MISSING: ['credential'], CREDENTIAL_READ_FAILED: ['credential'],
   CREDENTIAL_STORED: ['credential'], KEYRING_UNAVAILABLE: ['credential'], PASSWORD_REQUIRED: ['credential'],
   WEB_NOT_PERSISTED: ['credential'],
+  KEYCHAIN_UNAVAILABLE: ['credential'], SECRET_TOOL_UNAVAILABLE: ['credential'],
+  CREDENTIAL_CHECK_TIMEOUT: ['credential'], CREDENTIAL_READ_TIMEOUT: ['credential'], CREDENTIAL_STORE_TIMEOUT: ['credential'],
   DESKTOP_REQUIRED: ['environment'],
   EAS_JAVA_PROCESS_TIMEOUT: ['process', { retryable: true }], PROCESS_ALREADY_EXITED: ['process'], PROCESS_EXITED: ['process', { retryable: true }],
   PROCESS_EXITED_WHILE_WAITING_WINDOW: ['process'], PROCESS_NOT_OWNED: ['process'], PROCESS_START_TIMEOUT: ['process', { retryable: true }],
