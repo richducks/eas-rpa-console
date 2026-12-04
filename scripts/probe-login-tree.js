@@ -1,10 +1,10 @@
 'use strict';
-// 只读组件树探测驱动（S3-02 阶段 B 诊断工具，配合 ControlTreeProbe 使用）。
+// 只读组件树探测驱动（阶段 B 诊断工具，配合 ControlTreeProbe 使用）。
 // 用法：node scripts/probe-login-tree.js --pid <目标JVM PID> --out <输出JSON路径> [--java <java路径>] [--timeout <秒>]
 // 行为：经 AttachHelper 把 build/java/control-tree-probe.jar 注入目标 JVM，等待 JSON 落盘后打印摘要。
 // 探测是只读的（不点击、不聚焦、不修改组件），文本框内容与密码一律不输出；
 // 详见 src/automation/java/ControlTreeProbe.java。
-// 真实 EAS 客户端属于 B 类操作，须先取得单独批准（见 重构规划/02-授权与执行协议.md）；
+// 真实 EAS 客户端操作须先取得用户单独批准；
 // 模拟 JVM 与集成测试不受此限。
 
 const fs = require('node:fs');

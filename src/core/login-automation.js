@@ -22,7 +22,7 @@ async function automateLogin({ pid, account, password, spec, environment, config
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'eas-rpa-login-'));
   const outputPath = path.join(temporaryDirectory, 'result.txt');
   // 控制指令（含凭据）经 AES-256-GCM 加密落盘，一次性密钥通过环境变量交给 AttachHelper；见 control-transport.js。
-  // S2-06：AttachHelper 只继承白名单系统变量（保证 Windows SystemRoot 等不缺失）+ 一次性密钥，不再整份继承主进程环境。
+  // AttachHelper 只继承白名单系统变量（保证 Windows SystemRoot 等不缺失）+ 一次性密钥，不再整份继承主进程环境。
   const attachEnvironment = extra => buildChildEnvironment({ platform, parentEnv: process.env, extra });
   const attach = async (javaExecutable, classPath, pid, agentJar, lines) => {
     const control = sealControl(temporaryDirectory, lines);

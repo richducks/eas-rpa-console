@@ -1,4 +1,4 @@
-// 渲染页加固（S2-01）：拒绝所有新窗口、阻止离开入口页的导航/重定向、禁止 <webview>。
+// 渲染页加固：拒绝所有新窗口、阻止离开入口页的导航/重定向、禁止 <webview>。
 // 入参是 BrowserWindow.webContents，不直接依赖 electron。
 
 function hardenWebContents(webContents, { expectedUrl }) {

@@ -1,4 +1,4 @@
-// S2-09：应用生命周期。退出前记录未确认退出的进程（S2-05）、全窗口关闭时的退出策略、macOS 重新激活时重建窗口。
+// 应用生命周期。退出前记录未确认退出的进程、全窗口关闭时的退出策略、macOS 重新激活时重建窗口。
 const { app, BrowserWindow } = require('electron');
 
 function registerLifecycle({ currentPlatform, getContext, openWindow }) {

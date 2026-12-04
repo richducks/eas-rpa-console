@@ -1,9 +1,9 @@
-// 登录状态机（S3-01）：单账号自动登录流水线的阶段、阶段分组、合法迁移、截止时间与取消语义的唯一定义处。
+// 登录状态机：单账号自动登录流水线的阶段、阶段分组、合法迁移、截止时间与取消语义的唯一定义处。
 // FoundationRunner 只负责执行各阶段的具体动作；“下一步能去哪、终态一旦确定不可再变、何时算超时”由本模块裁决。
 // 阶段名与终态仍以 status-model.js 为唯一登记处（STAGES / RUN_STATUS / STAGE_STATUS），这里只描述它们之间的关系。
 const { STAGES } = require('./status-model');
 
-// 阶段分组对应路线图 S3-01 列出的环节：环境检查、客户端解析、启动、进程等待、窗口等待、控件识别、填表、提交、验证。
+// 阶段分组对应登录流水线环节：环境检查、客户端解析、启动、进程等待、窗口等待、控件识别、填表、提交、验证。
 const PHASES = Object.freeze({
   PREPARE: 'prepare', LAUNCH: 'launch', RECOGNIZE: 'recognize', FILL: 'fill', SUBMIT: 'submit', VERIFY: 'verify', TERMINAL: 'terminal'
 });

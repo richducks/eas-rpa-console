@@ -1,4 +1,4 @@
-// S2-09：依赖组装。集中构造配置存储、结构化日志、运行器/协调器与 IPC 来源策略；不含启动时序与窗口逻辑。
+// 依赖组装。集中构造配置存储、结构化日志、运行器/协调器与 IPC 来源策略；不含启动时序与窗口逻辑。
 const path = require('path');
 const { BrowserWindow } = require('electron');
 const { ConfigStore } = require('../core/config');

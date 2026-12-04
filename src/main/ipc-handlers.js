@@ -1,4 +1,4 @@
-// S2-09：IPC 处理器注册。全部通道处理器集中于此；参数校验/来源策略/日志脱敏由 core/ipc 的 register 统一前置完成。
+// IPC 处理器注册。全部通道处理器集中于此；参数校验/来源策略/日志脱敏由 core/ipc 的 register 统一前置完成。
 const os = require('os');
 const path = require('path');
 const { app, BrowserWindow, dialog } = require('electron');

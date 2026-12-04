@@ -1,4 +1,4 @@
-// 组合根（S2-09）：只负责 userData 路径、启动参数解析、路径表与模块编排；窗口/启动/IPC/依赖组装/生命周期分别在 src/main/ 下。
+// 组合根：只负责 userData 路径、启动参数解析、路径表与模块编排；窗口/启动/IPC/依赖组装/生命周期分别在 src/main/ 下。
 const { app } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');

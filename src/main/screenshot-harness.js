@@ -1,4 +1,4 @@
-// S2-09：截图/布局回归探针，自 main.js 原样拆出。仅在 EAS_RPA_SCREENSHOT 设置时挂接，不影响正常运行路径。
+// 截图/布局回归探针。仅在 EAS_RPA_SCREENSHOT 设置时挂接，不影响正常运行路径。
 const fs = require('fs');
 const { app } = require('electron');
 

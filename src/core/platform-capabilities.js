@@ -1,5 +1,5 @@
 'use strict';
-// S1-04 PlatformCapabilities：统一能力模型。
+// PlatformCapabilities：统一能力模型。
 // 每个维度 level ∈ available/degraded/unavailable/unknown + 机器可读 reasonCode（UPPER_SNAKE，沿用既有错误码惯例）。
 // 依据 ADR-0005：能力矩阵必须显式声明"不支持"，禁止静默降级；Remote Executor 仅契约预留 executionMode。
 // 产物为确定性纯函数：输入 probeEnvironment 的环境证据 + 平台适配器，不产生任何进程或 IO。
@@ -46,7 +46,7 @@ function buildPlatformCapabilities({ environment = {}, platform = {} } = {}) {
     java.key || ''
   );
 
-  // Attach 依赖目标 JVM 可附加（S1-06 原型前不宣称已验证）：Java 就绪也只是降级态。
+  // Attach 依赖目标 JVM 可附加：Java 就绪也只是降级态。
   dimensions.attach = java.level === 'available'
     ? dimension('degraded', 'ATTACH_RUNTIME_UNVERIFIED', java.key || '', { runtimeVerified: false })
     : java.level === 'unknown'

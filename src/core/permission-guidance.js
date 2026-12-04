@@ -1,6 +1,6 @@
 'use strict';
-// S1-09 权限检测/解释/授权引导：统一输出 { permission, status, explanation, guidance, canAutoGrant }。
-// 原则：只检测、解释、引导，绝不代用户授权或绕过系统安全机制（路线图 S1-09）。
+// 权限检测/解释/授权引导：统一输出 { permission, status, explanation, guidance, canAutoGrant }。
+// 原则：只检测、解释、引导，绝不代用户授权或绕过系统安全机制。
 // status ∈ ok / missing / unverified / not-required；canAutoGrant 恒为 false。
 
 const PERMISSION_STATUS = Object.freeze(['ok', 'missing', 'unverified', 'not-required']);

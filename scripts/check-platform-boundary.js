@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// S1-02 Domain/Application 边界检查：核心业务层（src/core）不得直接触达平台能力。
+// Domain/Application 边界检查：核心业务层（src/core）不得直接触达平台能力。
 // 规则与理由见 docs/s1-platform-ports.md 第 2 节。
 // 扫描范围不含 src/renderer、src/preload.js、src/main.js、src/main/：renderer 是桌面 UI 层（Electron API 是其本职），
 // main 是组合根（负责选择适配器，允许 process.platform）。

@@ -17,7 +17,7 @@ const EDITABLE_FIELDS = Object.freeze([
 const BOOLEAN_FIELDS = new Set(['ONDEMAND_UPDATE', 'ENABLE_CDN', 'preheatClient', 'HTTPS_UPDATE']);
 const HEAP_FIELDS = new Set(['JVM_INITIAL_HEAPSIZE', 'JVM_MAX_HEAPSIZE']);
 
-// S2-07 配置保护：只允许写入已登记客户端目录下的 bin/set-client-env.sh；系统目录、家目录根、符号链接一律拒绝。
+// 配置保护：只允许写入已登记客户端目录下的 bin/set-client-env.sh；系统目录、家目录根、符号链接一律拒绝。
 const ENVIRONMENT_FILE_NAME = 'set-client-env.sh';
 const FIRST_BACKUP_SUFFIX = '.before-login-shell.bak';
 const TIMESTAMPED_BACKUP_PATTERN = /^set-client-env\.sh\.bak-\d{14}(?:-\d+)?$/;

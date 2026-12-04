@@ -116,7 +116,7 @@ function stopPosixProcess({ pid, child }) {
 }
 
 
-// 进程生命周期端口（S1-03）：Node spawn/execFile 本身跨平台，由适配器统一暴露给核心层，
+// 进程生命周期端口：Node spawn/execFile 本身跨平台，由适配器统一暴露给核心层，
 // 核心业务不得直接 require('child_process')（见 scripts/check-platform-boundary.js）。
 function createProcessPort({ spawnImpl = spawn, execFileImpl = execFileAsync } = {}) {
   return {
@@ -141,7 +141,7 @@ function createProcessPort({ spawnImpl = spawn, execFileImpl = execFileAsync } =
     isProcessAlive(pid) {
       try { process.kill(Number(pid), 0); return true; } catch { return false; }
     },
-    // 进程身份（S2-04）默认实现：仅确认存活，启动时间/命令指纹由具体适配器补充。
+    // 进程身份默认实现：仅确认存活，启动时间/命令指纹由具体适配器补充。
     processIdentity(pid) {
       return this.isProcessAlive(pid) ? { pid: Number(pid), startedAt: null, command: null } : null;
     }

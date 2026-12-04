@@ -4,7 +4,7 @@ const { collectDescendants, createKeyringCredentialStore, runCredentialTool, cre
 
 const execFileAsync = promisify(execFile);
 
-// macOS Keychain（S2-03）：keytar 原生模块不可用时的后备，经 `security` CLI 访问通用密码项。
+// macOS Keychain：keytar 原生模块不可用时的后备，经 `security` CLI 访问通用密码项。
 // 密码只经 stdin 交给 `add-generic-password -w`（末位 -w 从标准输入读取），不进入命令行。实机未验证。
 // security 退出码：44 = 钥匙串中找不到对应项。
 const KEYCHAIN_NOT_FOUND = 44;
@@ -82,7 +82,7 @@ function createMacosAdapter({ rawPlatform = 'darwin', environment = process.env 
       }).filter(Boolean);
       return collectDescendants(rows, rootPid);
     },
-    // S2-04：ps lstart 为固定 24 字符（"Www Mmm dd hh:mm:ss yyyy"），其后为命令行。macOS 实机未验证。
+    // ps lstart 为固定 24 字符（"Www Mmm dd hh:mm:ss yyyy"），其后为命令行。macOS 实机未验证。
     processIdentity(pid) {
       const numeric = Number(pid);
       if (!Number.isInteger(numeric) || numeric <= 0) return null;

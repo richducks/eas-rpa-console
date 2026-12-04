@@ -8,7 +8,7 @@ const { currentPlatform } = require('../platform');
 const { getClient } = require('./client-registry');
 const { LoginStateMachine } = require('./login-state-machine');
 
-// 执行单账号自动登录。阶段顺序、迁移合法性与终态由 LoginStateMachine 裁决（S3-01），
+// 执行单账号自动登录。阶段顺序、迁移合法性与终态由 LoginStateMachine 裁决，
 // 本类只负责每个阶段的具体动作、进程归属和凭据清理；对外事件统一经 event() 发送并写日志。
 class FoundationRunner {
   constructor({ processManager, logger, emit, assets = {}, dependencies = {}, platform = currentPlatform }) {

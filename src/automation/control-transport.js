@@ -1,5 +1,5 @@
 'use strict';
-// S2-02 凭据传输：Node → Java AttachHelper → 目标 JVM 内 Agent 的控制指令通道。
+// 凭据传输：Node → Java AttachHelper → 目标 JVM 内 Agent 的控制指令通道。
 //
 // v1 协议把控制指令（含 Base64 密码）明文写入系统临时目录，由 Agent 在目标 JVM 内自行读文件；
 // 进程崩溃或临时目录被快照/清理时密码会残留。v2 协议改为：
@@ -53,7 +53,7 @@ module.exports = {
   KEY_BYTES,
   IV_BYTES,
   TAG_BYTES,
-  // 协议版本（S2-13）：当前 v2。升级时必须同时更新 Java 侧前缀常量、重建两个 jar、更新 docs/automation-protocol.md 与 tests/agent-protocol.test.js。
+  // 协议版本：当前 v2。升级时必须同时更新 Java 侧前缀常量、重建两个 jar、更新 docs/automation-protocol.md 与 tests/agent-protocol.test.js。
   PROTOCOL_VERSION: 2,
   KEY_ENVIRONMENT_VARIABLE,
   INLINE_PAYLOAD_PREFIX,

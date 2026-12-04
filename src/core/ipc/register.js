@@ -1,4 +1,4 @@
-// IPC 统一注册器（S2-01）：每个 handler 先过来源策略，再过参数契约，通过后才调用业务处理器。
+// IPC 统一注册器：每个 handler 先过来源策略，再过参数契约，通过后才调用业务处理器。
 // 被拒绝的调用只上报通道名与原因码，不上报参数（参数可能含密码）。
 
 const { CHANNELS, validateCall } = require('./contract');

@@ -1,6 +1,6 @@
 'use strict';
-// S1-05 Automation Backend 契约：Java Swing Agent 与 Windows/macOS/Linux Accessibility 后端共用的
-// 统一请求/响应、超时、取消、错误协议。S1 只落契约与 Mock；真实后端在 S2 按 ADR-0005 实现。
+// Automation Backend 契约：Java Swing Agent 与 Windows/macOS/Linux Accessibility 后端共用的
+// 统一请求/响应、超时、取消、错误协议。
 // 取消语义：协议层通过 isCancelled 轮询标记取消并立即返回 CANCELLED；后端可选自行响应 request.isCancelled。
 
 const AUTOMATION_ERROR_CODES = Object.freeze({

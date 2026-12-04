@@ -104,7 +104,7 @@ function createWindowsAdapter({ rawPlatform = 'win32', environment = process.env
       try { execFileSync('taskkill.exe', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); return { stopped: true, code: 'STOP_SIGNAL_SENT' }; }
       catch { return { stopped: false, code: 'PROCESS_STOP_FAILED' }; }
     },
-    // S2-04：CreationDate 经 ConvertTo-Json 输出为 \/Date(ms)\/。Windows 实机未验证。
+    // CreationDate 经 ConvertTo-Json 输出为 \/Date(ms)\/。Windows 实机未验证。
     processIdentity(pid) {
       const numeric = Number(pid);
       if (!Number.isInteger(numeric) || numeric <= 0) return null;

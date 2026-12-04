@@ -1,6 +1,6 @@
 const { RETRYABLE_ERROR_CODES } = require('./status-model');
 
-// 可重试码以 status-model 为唯一来源（S2-12），这里保留 Set 以维持 has() 语义。
+// 可重试码以 status-model 为唯一来源，这里保留 Set 以维持 has() 语义。
 const RETRYABLE_CODES = new Set(RETRYABLE_ERROR_CODES);
 
 function clone(value) {

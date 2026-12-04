@@ -5,9 +5,9 @@ const RELEASED_HISTORY_LIMIT = 50;
 
 // 进程记录字段：
 //   pid / accountId / runId / startedAt（登记时间）/ source（spawn=本进程 spawn 的子进程；descendant=从进程树登记的 pid）
-//   processStartedAt / startTicks / command —— S2-04 身份：OS 启动时间 + 命令行指纹，尽力获取
+//   processStartedAt / startTicks / command —— 身份：OS 启动时间 + 命令行指纹，尽力获取
 //   exited / exitCode / signal / stderr —— 子进程句柄回传
-//   stopRequestedAt / stopResult —— S2-05：发出停止信号 ≠ 已退出，确认退出前记录不释放
+//   stopRequestedAt / stopResult —— 发出停止信号 ≠ 已退出，确认退出前记录不释放
 //   releasedAt / releaseReason —— reconcile 确认退出后移入 released 历史（有界）
 class ProcessManager {
   constructor(platform = currentPlatform) {
@@ -34,7 +34,7 @@ class ProcessManager {
 
   launch(spec, context = {}) {
     this.reconcile();
-    // S2-06：EAS 子进程只继承白名单环境变量（含 spec.environment 显式声明），不携带主进程的无关秘密。
+    // EAS 子进程只继承白名单环境变量（含 spec.environment 显式声明），不携带主进程的无关秘密。
     const environment = buildChildEnvironment({ platform: this.platform, parentEnv: process.env, extra: spec.environment });
     const child = this.platform.spawnProcess(spec, { stdio: ['ignore', 'ignore', 'pipe'], environment });
     const record = this.createRecord(child.pid, context, { source: 'spawn', child, command: [spec.executable, ...(spec.args || [])].join(' ') });
@@ -72,7 +72,7 @@ class ProcessManager {
     throw Object.assign(new Error('等待客户端进程存活超时'), { code: 'PROCESS_START_TIMEOUT' });
   }
 
-  // S2-04：停止前复核身份。返回 'ok' | 'exited' | 'mismatch'。
+  // 停止前复核身份。返回 'ok' | 'exited' | 'mismatch'。
   // 子进程（spawn）有句柄在手，只比对启动时间；进程树登记的 pid 同时比对命令行指纹，防止 PID 被复用后误杀。
   verifyIdentity(record) {
     if (record.exited) return 'exited';
@@ -106,7 +106,7 @@ class ProcessManager {
     return result;
   }
 
-  // S2-05：按 runId 停止；发出信号后记录保留为 pending，直到 reconcile 确认退出。
+  // 按 runId 停止；发出信号后记录保留为 pending，直到 reconcile 确认退出。
   stopRun(runId) {
     const records = [...this.owned.values()]
       .filter(record => record.runId === runId)

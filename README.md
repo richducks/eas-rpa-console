@@ -1,6 +1,6 @@
-# EAS RPA 工作台
+# Enterprise Login Hub
 
-当前源码版本为 **0.30.0**。这一版把产品方向改为现代 Electron/RPA 工作台：登录、运行检测、客户端连接配置和自动化任务统一放在一个桌面应用里；登录成功后不会退出 Electron，而是进入侧边导航式工作台。真实 EAS 客户端仍作为底层业务会话运行，业务单据页面将按模块逐步迁移到 Electron，不把尚未接入的数据页面伪装成已完成。
+当前源码版本为 **0.34.0**（应用名 Enterprise Login Hub，旧称 EAS RPA Workbench）。这一版把产品方向改为现代 Electron/RPA 工作台：登录、运行检测、客户端连接配置和自动化任务统一放在一个桌面应用里；登录成功后不会退出 Electron，而是进入侧边导航式工作台。真实 EAS 客户端仍作为底层业务会话运行，业务单据页面将按模块逐步迁移到 Electron，不把尚未接入的数据页面伪装成已完成。
 
 ## 目录结构
 
@@ -9,7 +9,7 @@
 | `src` | Electron 主进程、界面、自动化与核心逻辑 |
 | `src/platform` | Windows / Linux / macOS 平台策略适配层，业务代码不直接判断操作系统 |
 | `tests` | Node.js 自动化测试 |
-| `scripts` | Web 版构建脚本 |
+| `scripts` | 构建、平台边界检查与验收脚本 |
 | `build` | 图标、Java 辅助工具和构建资源 |
 | `skill/eascloud-ubuntu-rpa` | EAS Cloud Ubuntu RPA Skill |
 | `docs/screenshots` | 当前界面截图 |
@@ -18,12 +18,12 @@
 
 ## 最新发布包
 
-Ubuntu 版本已在本机完成构建：
+Linux 版本已在本机完成构建，包内核验与 acceptance v0.34.0 均通过：
 
-- Ubuntu 免安装：`dist/EAS-RPA-Workbench-0.30.0-x86_64.AppImage`
-- Ubuntu/Debian 安装包：`dist/EAS-RPA-Workbench-0.30.0-amd64.deb`
+- Ubuntu 免安装：`dist/Enterprise-Login-Hub-0.34.0-x86_64.AppImage`
+- Ubuntu/Debian 安装包：`dist/Enterprise-Login-Hub-0.34.0-amd64.deb`
 
-Windows 与 macOS 包必须分别在 Windows、macOS 上构建。不要分发在 Ubuntu 上交叉构建的包：`keytar` 是原生凭据模块。0.30.0 延续多客户端、运行事件与诊断模型；Linux 额外负责把原生登录窗隐藏到后台，并创建 `EASCloudClient.desktop` / `EASCloudSetting.desktop` 两个“显示应用”入口。
+Windows NSIS 安装包与 macOS x64/arm64 `.zip` 已在 Linux 上交叉构建（按平台注入对应 `keytar.node` 并验证了包内二进制格式），但**均未签名、未在目标系统实机验证**，实机验证前不得对外分发；macOS 首次启动需右键打开绕过 Gatekeeper。
 
 AppImage 可直接双击运行。如当前系统未启用 FUSE，建议安装 `.deb` 包。
 
@@ -41,9 +41,9 @@ npm run build:mac
 npm run build:web
 ```
 
-请在目标操作系统分别执行对应命令；构建脚本会拒绝在错误系统上交叉打包。分别使用 x64 Windows、x64/Apple Silicon macOS 主机，并检查包内 `keytar.node` 的平台格式，再在该系统实机安装验证。分发 macOS 版本前还需要 Apple Developer ID 签名与公证。
+`npm run build:*` 仍会在非目标系统上拒绝执行。v0.34.0 的 win/mac 包是用 `electron-builder --config.npmRebuild=false` 跳过宿主守卫交叉产出的：先按平台预置对应 `keytar.node`，打包后必须还原 Linux 原生版；产物一律视为未验证，分发前必须在目标系统实机构建/验证并完成签名（macOS 还需 Developer ID 公证）。
 
-构建过程会重新生成展开目录和中间文件；请勿将 `dist/unverified-cross-builds` 中的旧交叉构建文件发给别人。
+构建过程会重新生成展开目录和中间文件；`dist` 中的交叉构建产物在实机验证前不得分发。
 
 ## 跨平台代码结构
 
@@ -90,7 +90,7 @@ Linux 密码通过系统 Keyring/Secret Service 读取；Windows 密码使用当
 
 ## 历史版本
 
-已从旧发布包与 Windows 测试快照中恢复历史版本。Git 中保留 `v0.13.0` 至 `v0.23.0` 的可证明历史版本，其中 `v0.21.2-windows-test` 为独立 Windows 实机测试快照；`v0.24.x` 建立跨平台适配层，`v0.25.0` 完成平台实现隔离，`v0.26.0` 完成两轮独立验收，`v0.26.1` 修复响应式布局，`v0.27.0` 引入多 EAS 客户端一等模型、备注管理与旧配置自动迁移，`v0.27.1` 让最大化/超宽窗口真正流式扩展并统一 EAS 图标，`v0.28.0` 收拢 renderer 桌面服务边界、增加运行时间线与脱敏诊断包，同时增加 Linux AT-SPI 控件级只读探针并强化 Swing Agent 语义控件选择。
+已从旧发布包与 Windows 测试快照中恢复历史版本。Git 中保留 `v0.13.0` 至 `v0.23.0` 的可证明历史版本，其中 `v0.21.2-windows-test` 为独立 Windows 实机测试快照；`v0.24.x` 建立跨平台适配层，`v0.25.0` 完成平台实现隔离，`v0.26.0` 完成两轮独立验收，`v0.26.1` 修复响应式布局，`v0.27.0` 引入多 EAS 客户端一等模型、备注管理与旧配置自动迁移，`v0.27.1` 让最大化/超宽窗口真正流式扩展并统一 EAS 图标，`v0.28.0` 收拢 renderer 桌面服务边界、增加运行时间线与脱敏诊断包，同时增加 Linux AT-SPI 控件级只读探针并强化 Swing Agent 语义控件选择；`v0.30.0` 收拢为统一的 Electron/RPA 工作台形态；`v0.34.0` 更名 Enterprise Login Hub，产出三平台交叉构建包，并剥离了源码中的里程碑标签注释。
 
 恢复版本的证据、分支设计和本地发布包归档位置见 [`docs/RECOVERED_HISTORY.md`](docs/RECOVERED_HISTORY.md)。
 

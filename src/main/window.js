@@ -1,4 +1,4 @@
-// S2-09：主窗口。只信任本窗口的 webContents（主框架 + 入口页 URL）；阻止新窗口与外部导航。
+// 主窗口。只信任本窗口的 webContents（主框架 + 入口页 URL）；阻止新窗口与外部导航。
 const { app, BrowserWindow, screen } = require('electron');
 const { hardenWebContents } = require('../core/ipc/hardening');
 const { MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT, loadWindowState, saveWindowState, windowStatePath } = require('./window-state');

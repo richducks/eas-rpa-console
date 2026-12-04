@@ -1,6 +1,6 @@
 const os = require('os');
 
-// S2-08：日志/诊断脱敏覆盖密码、令牌、用户名、主机名、路径（home 与用户目录段）、账号与数据中心标识。
+// 日志/诊断脱敏覆盖密码、令牌、用户名、主机名、路径（home 与用户目录段）、账号与数据中心标识。
 const SENSITIVE_KEYS = /(password|passwd|secret|token|credential|clipboard|authorization|api[_-]?key|private[_-]?key|cookie|^hostname$|^user_?name$|^data_?center$)/i;
 
 function redactString(text, home = os.homedir()) {

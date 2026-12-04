@@ -1,4 +1,4 @@
-// IPC 调用来源策略（S2-01）：只有本应用创建并登记的窗口、且请求来自其主框架与渲染入口页本身，才视为可信。
+// IPC 调用来源策略：只有本应用创建并登记的窗口、且请求来自其主框架与渲染入口页本身，才视为可信。
 // 不依赖 electron：入参是 Electron 传给 ipcMain.handle 的 event 对象（sender / senderFrame），便于纯 Node 测试。
 
 const TRUSTED_URL_FRAGMENT = '#';

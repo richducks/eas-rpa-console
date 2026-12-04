@@ -1,8 +1,8 @@
 'use strict';
-// S1-03 Platform Ports：平台适配器统一契约（可执行版）。
+// Platform Ports：平台适配器统一契约（可执行版）。
 // 契约文档见 docs/s1-platform-ports.md；任何 createXxxAdapter 产物必须通过 validatePlatformAdapter。
 // 核心业务层（src/core）只允许通过这些端口触达平台能力；
-// 平台判断、进程调用、系统路径、系统凭据 API 只能出现在适配器与组合根（S1-02 边界）。
+// 平台判断、进程调用、系统路径、系统凭据 API 只能出现在适配器与组合根。
 
 const PORT_DEFINITIONS = [
   {
