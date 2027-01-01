@@ -65,11 +65,22 @@ class ProcessManager {
   async waitUntilAlive(record, timeoutMs = 3000) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      if (record.exited) throw Object.assign(new Error('客户端进程提前退出'), { code: 'PROCESS_EXITED', details: { exitCode: record.exitCode, signal: record.signal, stderr: record.stderr } });
+      // Windows 实机验证发现：client.bat 经 cmd.exe 启动 javaw 后 cmd 自身很快退出。
+      // 启动器退出不算失败——只要它派生出的客户端进程仍存活即视为启动成功。
+      if (record.exited) {
+        if (this.hasAliveDescendant(record.pid)) return true;
+        throw Object.assign(new Error('客户端进程提前退出'), { code: 'PROCESS_EXITED', details: { exitCode: record.exitCode, signal: record.signal, stderr: record.stderr } });
+      }
       if (this.isAlive(record.pid)) return true;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     throw Object.assign(new Error('等待客户端进程存活超时'), { code: 'PROCESS_START_TIMEOUT' });
+  }
+
+  hasAliveDescendant(rootPid) {
+    if (typeof this.platform.descendants !== 'function') return false;
+    const rows = this.platform.descendants(rootPid);
+    return rows.some(row => typeof this.platform.isProcessAlive === 'function' ? this.platform.isProcessAlive(row.pid) : true);
   }
 
   // 停止前复核身份。返回 'ok' | 'exited' | 'mismatch'。
