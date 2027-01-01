@@ -111,7 +111,7 @@ git diff v0.18.0 v0.19.0 -- src/
 发布二进制文件不进入 Git 仓库，统一保留在：
 
 ```text
-/home/sducks/Documents/CodexProjects/kingdee-eas-rpa/artifacts/recovered-releases/
+/home/sducks/Documents/hermes/kingdee/金蝶EAS-项目/kingdee-eas-rpa/artifacts/recovered-releases/
 ```
 
 目录按版本号分层。不要再把这些文件当成可再生成缓存直接删除；在确认新的 Git/Release 备份策略之前，它们仍然是历史版本的重要取证材料。

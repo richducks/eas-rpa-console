@@ -5,7 +5,7 @@
 原先散落在 `kingdee-eas` 工作区中的 EAS RPA 自动登录项目，现统一维护在：
 
 ```text
-/home/sducks/Documents/CodexProjects/kingdee-eas-rpa
+/home/sducks/Documents/hermes/kingdee/金蝶EAS-项目/kingdee-eas-rpa
 ```
 
 GitHub 仓库：`https://github.com/richducks/eas-rpa-console`
@@ -52,7 +52,7 @@ archive/local-backups-2026-09-29
 ## 日常版本管理
 
 ```bash
-cd /home/sducks/Documents/CodexProjects/kingdee-eas-rpa
+cd /home/sducks/Documents/hermes/kingdee/金蝶EAS-项目/kingdee-eas-rpa
 
 git status
 git pull --ff-only
